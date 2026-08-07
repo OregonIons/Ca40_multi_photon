@@ -5,6 +5,7 @@ from scipy.signal import find_peaks
 from tqdm.notebook import tqdm
 import sympy as sp
 from scipy.signal import find_peaks
+import useful_funcs
 
 class sim:
     def __init__(self,
@@ -12,7 +13,7 @@ class sim:
                  Pr = 0.18,   # power in Rpi
                  w0r = 30e-6,   # Rpi waist
                  r_sp = 0,   # fraction of rpi power in sigma + 
-                 r_pi = 0,   # fractopm pf rpi power in pi
+                 r_pi = 0,   # fraction pf rpi power in pi
                  Pb = 0.18,   # power in Rsig
                  w0b = 30e-6,   # Rsig waist
                  b_sp = 1/3,   # fraction of rsig power in sigma + 
@@ -24,12 +25,12 @@ class sim:
                  ΔF = -2*np.pi*1322e12,   # F7/2 detuning
                  carrier = False,   # True if driving +5/2<->+3/2 two-photon
                  ls_854 = 0,   # Lightshift on +1/2 from 854 beam (0 if carrier = False)
-                 μF = 2.309,   # matrix element to the F state manifolds, set to zero if not want to include F states
                  PS_power = 2,   # sin ramp exponent in pulse shaping
                  counter_rot = False,   # True if include counter rotating terms in sim / analytics
+                 F_states = False,
                  ϕ = 0,   # phase difference between Raman beams
-                 ls_order = 8,   # order to which a.c. stark shifts are calculated
-                 rabi_order = 4):   # order to which analytic rabi freq is calculated
+                 ls_order = 2,   # order to which a.c. stark shifts are calculated
+                 rabi_order = 4):   # order to which four-photon analytic rabi freq is calculated
         
         self.transition = transition
         self.Pr = Pr
@@ -52,9 +53,9 @@ class sim:
         self.ΔF = ΔF
         self.carrier = carrier
         self.ls_854 = ls_854
-        self.μF = μF
         self.PS_power = PS_power
         self.counter_rot = counter_rot
+        self.F_states = F_states
         self.ϕ = ϕ
         self.ls_order = ls_order
         self.rabi_order = rabi_order
@@ -105,7 +106,27 @@ class sim:
         self.rpi_splittings = np.array([100, 195, 100, 195, 100, 195, 100, 195, 100, 195])
         
         return
-
+    
+    # function to calculate state probabilities from d = 6 state vector
+    def get_populations(self):
+        
+        self.p52 = np.array(())
+        self.p32 = np.array(())
+        self.p12 = np.array(())
+        self.m12 = np.array(())
+        self.m32 = np.array(())
+        self.m52 = np.array(())
+        
+        for ψ in self.ψ:
+            self.p52 = np.append(self.p52, np.abs(ψ[0][0][0])**2)
+            self.p32 = np.append(self.p32, np.abs(ψ[1][0][0])**2)
+            self.p12 = np.append(self.p12, np.abs(ψ[2][0][0])**2)
+            self.m12 = np.append(self.m12, np.abs(ψ[3][0][0])**2)
+            self.m32 = np.append(self.m32, np.abs(ψ[4][0][0])**2)
+            self.m52 = np.append(self.m52, np.abs(ψ[5][0][0])**2)
+            
+        return
+    
     def get_rabi_frequencies(self):
         # calculate single beam Rabi frequency from power, waists, and polarization vectors
         self.r_sm = 1 - self.r_sp - self.r_pi   # calculat ratio of power in sigma- 
@@ -117,7 +138,7 @@ class sim:
             c = 3e8   # speed of light
             a0 = 5.292e-11   # bohr radius
             ϵ0 = 8.85e-12   # permitivity of free space
-            μ = 3.283   # bohr magneton
+            μ = 3.283   # P3/2 matrix element
             
             # constant to be multiplied by Clebsch-Gordan coefficient to get single beam rabi frequency
             ci = 2*(P**.5)*e*a0*μ/(w*ħ*((ϵ0*c*np.pi)**.5))
@@ -230,8 +251,11 @@ class sim:
         Ω516CG = Ca40_mat_dict_F['-5/2->-5/2']
         Ω517CG = Ca40_mat_dict_F['-5/2->-7/2']
         
-        μF = self.μF   # matrix element to F manifolds
-        μP = 3.283
+        μF = 2.309   # matrix element to F manifolds
+        μP = 3.283   # matrix element to P manifolds
+        
+        if self.F_states == False:
+            μF = 0
         
         # Rsig beam F state single beam rabi frequencies
         self.Ω010r = cr_sp*Ω010CG*μF/μP   # divided by P3/2 matrix element, need relative strength
@@ -271,7 +295,7 @@ class sim:
         self.Ω416b = cb_sm*Ω416CG*μF/μP
         self.Ω515b = cb_sp*Ω515CG*μF/μP
         self.Ω516b = cb_pi*Ω516CG*μF/μP
-        self.Ω517b = cb_sm*Ω517CG*μF/3μP 
+        self.Ω517b = cb_sm*Ω517CG*μF/μP 
         
         # create sympy variables of single beam rabi frequencies
         Ω06r, Ω16r, Ω17r, Ω26r, Ω27r, Ω28r, Ω37r, Ω38r, Ω39r, Ω48r, Ω49r, Ω59r = sp.symbols('Ω06r Ω16r Ω17r Ω26r Ω27r Ω28r Ω37r Ω38r Ω39r Ω48r Ω49r Ω59r')
@@ -735,16 +759,46 @@ class sim:
         H45 = basis(6,5)*basis(6,4).dag()
         H55 = basis(6,5)*basis(6,5).dag()
         
-        # full constructed hamiltonian, not including counter rotating terms
-        self.H = [[H00,H00_t],[H01,H01_t],[H01.dag(),H01d_t],[H02,H02_t],[H02.dag(),H02d_t],
-                  [H11,H11_t],[H12,H12_t],[H12.dag(),H12d_t],[H13,H13_t],[H13.dag(),H13d_t],
-                  [H22,H22_t],[H23,H23_t],[H23.dag(),H23d_t],[H24,H24_t],[H24.dag(),H24d_t],
-                  [H33,H33_t],[H34,H34_t],[H34.dag(),H34d_t],[H35,H35_t],[H35.dag(),H35d_t],
-                  [H44,H44_t],[H45,H45_t],[H45.dag(),H45d_t],
-                  [H55,H55_t]]
+        # full constructed hamiltonian, not including counter rotating terms, or F states
+        if not self.counter_rot and not self.F_states:
+            self.H = [[H00,H00_t],[H01,H01_t],[H01.dag(),H01d_t],[H02,H02_t],[H02.dag(),H02d_t],
+                      [H11,H11_t],[H12,H12_t],[H12.dag(),H12d_t],[H13,H13_t],[H13.dag(),H13d_t],
+                      [H22,H22_t],[H23,H23_t],[H23.dag(),H23d_t],[H24,H24_t],[H24.dag(),H24d_t],
+                      [H33,H33_t],[H34,H34_t],[H34.dag(),H34d_t],[H35,H35_t],[H35.dag(),H35d_t],
+                      [H44,H44_t],[H45,H45_t],[H45.dag(),H45d_t],
+                      [H55,H55_t]]
         
-        args = {'ω':self.ω, 'ω0':self.ω0}
-
+        # full hamiltonian, including counter rotating terms, not including F states
+        if self.counter_rot and not self.F_states:
+            self.H = [[H00,H00_t],[H01,H01_t],[H01.dag(),H01d_t],[H02,H02_t],[H02.dag(),H02d_t],
+                      [H11,H11_t],[H12,H12_t],[H12.dag(),H12d_t],[H13,H13_t],[H13.dag(),H13d_t],
+                      [H22,H22_t],[H23,H23_t],[H23.dag(),H23d_t],[H24,H24_t],[H24.dag(),H24d_t],
+                      [H33,H33_t],[H34,H34_t],[H34.dag(),H34d_t],[H35,H35_t],[H35.dag(),H35d_t],
+                      [H44,H44_t],[H45,H45_t],[H45.dag(),H45d_t],
+                      [H55,H55_t],
+                      [H00,H00_tc],[H01,H01_tc],[H01.dag(),H01d_tc],[H02,H02_tc],[H02.dag(),H02d_tc],
+                      [H11,H11_tc],[H12,H12_tc],[H12.dag(),H12d_tc],[H13,H13_tc],[H13.dag(),H13d_tc],
+                      [H22,H22_tc],[H23,H23_tc],[H23.dag(),H23d_tc],[H24,H24_tc],[H24.dag(),H24d_tc],
+                      [H33,H33_tc],[H34,H34_tc],[H34.dag(),H34d_tc],[H35,H35_tc],[H35.dag(),H35d_tc],
+                      [H44,H44_tc],[H45,H45_tc],[H45.dag(),H45d_tc],
+                      [H55,H55_tc]]
+            
+        # full hamiltonian, including F states, not including counter rotating terms
+        if self.F_states and not self.counter_rot:
+            self.H = [[H00,H00_t],[H01,H01_t],[H01.dag(),H01d_t],[H02,H02_t],[H02.dag(),H02d_t],
+                      [H11,H11_t],[H12,H12_t],[H12.dag(),H12d_t],[H13,H13_t],[H13.dag(),H13d_t],
+                      [H22,H22_t],[H23,H23_t],[H23.dag(),H23d_t],[H24,H24_t],[H24.dag(),H24d_t],
+                      [H33,H33_t],[H34,H34_t],[H34.dag(),H34d_t],[H35,H35_t],[H35.dag(),H35d_t],
+                      [H44,H44_t],[H45,H45_t],[H45.dag(),H45d_t],
+                      [H55,H55_t],
+                      [H00,H00_tf],[H01,H01_tf],[H01.dag(),H01d_tf],[H02,H02_tf],[H02.dag(),H02d_tf],
+                      [H11,H11_tf],[H12,H12_tf],[H12.dag(),H12d_tf],[H13,H13_tf],[H13.dag(),H13d_tf],
+                      [H22,H22_tf],[H23,H23_tf],[H23.dag(),H23d_tf],[H24,H24_tf],[H24.dag(),H24d_tf],
+                      [H33,H33_tf],[H34,H34_tf],[H34.dag(),H34d_tf],[H35,H35_tf],[H35.dag(),H35d_tf],
+                      [H44,H44_tf],[H45,H45_tf],[H45.dag(),H45d_tf],
+                      [H55,H55_tf]]
+            
+        # full hamiltonian, including F states, including counter rotating terms
         if self.counter_rot == True:
             self.H = [[H00,H00_t],[H01,H01_t],[H01.dag(),H01d_t],[H02,H02_t],[H02.dag(),H02d_t],
                       [H11,H11_t],[H12,H12_t],[H12.dag(),H12d_t],[H13,H13_t],[H13.dag(),H13d_t],
@@ -765,9 +819,677 @@ class sim:
                       [H44,H44_tc],[H45,H45_tc],[H45.dag(),H45d_tc],
                       [H55,H55_tc]]
             
+        # arguments that appear in the time dependant components of the hamiltonian
+        # ω: raman beam detuning, ω0: zeeman splitting frequency
+        args = {'ω':self.ω, 'ω0':self.ω0}
+                      
+        # solve for bank of state vectors at each point specified in t, driven by the hamiltonian above
         self.ψ = sesolve(self.H,self.ψ, t, args = args, options=Options(nsteps=1e9)).states
 
         return    
     
+    # simulates rabi spectroscopy of transition, scanning ramam beam detuning at fixed interrogation times
+    # w0 and wf starting and stopping points in frequency scans
+    # t_int = innterrogation time for each point. constant over scan
+    def spectroscopy(self, w0, wf, t_int):
+                      
+        # bank of raman beam frequencies to scan over
+        self.ws = np.linspace(w0, wf, self.nres)   # self.nres = number of points in spectroscopy scan
+                      
+        # bank of bright probabilties corresponding to self.ws in frequency scan
+        self.y = np.array(())
+                      
+        t = np.linspace(0,t_int,2)   # time to simulate for spectroscopy scan
+                      
+        with tqdm(total= self.nres, desc="spectroscopy, Pb = " + str(round(self.Pb*1e3,2)) + ' mW') as pbar_spc:
+            for w in self.ws:
+                pbar_spc.update(1)
+                self.ω = w   # update raman beam detuning
+                self.simulate(t)
+                self.get_populations()   # update state populations
+                      
+                if self.transition == '+5/2<->-1/2' and self.ls_854 == 0:   # conditions to fit to -1/2
+                    self.y = np.append(self.y, self.m12[-1])
+                      
+                if self.transition == '+5/2<->-3/2':   # condition to fit to -3/2
+                    self.y = np.append(self.y, self.m32[-1])
+                      
+                if self.ls_854 != 0:   # condition to fit to population not in +5/2 (mainly +3/2)
+                    self.y = np.append(self.y, 1-self.p52[-1])
+        
+        # fit sinc(w) to simulated spectroscopy data to find numerically simulated resonance
+        h = max(self.y)   # initial guess of height of sinc(w)
+        x0 = self.ws[np.abs(self.y - h).argmin()] + 1e-6   # initial guess of resonance (offset from perfect to avoid errors), index of highest y
+        hlfm = np.abs(self.ws[np.abs(self.y - h/2).argmin()] - x0)   # initial guess of half max of sinc(w)
+        w0 = 1.5/hlfm   # convert half max to parameter used in fit
     
+        # initial parameters
+        p0 = [h,x0,w0]
+        self.p, self.fit_res, self.err = useful_funcs.fitSinc(self.ws, self.y, p0)
+        self.w_num = self.p[1]    
+        
+        return
+                      
+    # function that simulates resonant dynamics at different beam powers, to measure the rabi frequency as function of power
+    # utility:                                   
+    #   - calls analytics() to get analytic prediction of rabi frequency as resonances used for initial guesses
+    #   - at each power set point, runs spectroscopy() to find resonance
+    #   - drives the transtion resonantly out to 4x the pi time to fit to numerical rabi frequency
+    def power_scaling(self, Pb_bank, getf = False):
+        self.m = len(Pb_bank)
+        self.analytics(Pb_bank, getf = getf)
+        
+        self.w_num_bank = np.array(())
+        self.δw_num_bank = np.array(())
+        
+        self.Ω4_num_bank = np.array(())
+        self.δΩ4_num_bank = np.array(())
+        
+        self.p52_bank = []
+        self.p32_bank = []
+        self.p12_bank = []
+        self.m12_bank = []
+        self.m32_bank = []
+        self.m52_bank = []
+        self.t_bank = []
+        self.w_bank = []
+        self.y_bank = []
+        self.res_fits = []
+        self.flop_fits = []
+        
+        with tqdm(total= len(Pb_bank), desc="power scan progress") as pbar_pwr:
+            for i in range(len(Pb_bank)):
+
+                self.Pb = Pb_bank[i]
+
+                rng = (1.5*self.Pb**(2) )*2*np.pi*1e6
+                rng = (2**5)*self.Ω4[i]/6
+                self.nres = 15
+                
+                if self.transition == '+5/2<->-3/2':
+                    rng = (2**5)*self.Ω4[i]/15
+                    self.nres = 40
+                if self.ls_854 != 0:
+                    self.nres = 40
+                    rng = (2**5)*self.Ω4[i]/5
+                    
+                if self.transition == '+5/2<->-1/2':
+                    self.spectroscopy(self.wr[i] - rng, self.wr[i] + rng,.8*np.pi/self.Ω4[i])
+                if self.transition == '+5/2<->-3/2':
+                    self.spectroscopy(self.wr[i] - rng/2, self.wr[i] + rng*4,.8*np.pi/self.Ω4[i])
+                    
+                self.ω = self.w_num
+                self.w_num_bank = np.append(self.w_num_bank, self.w_num)
+                self.δw_num_bank = np.append(self.δw_num_bank, self.err[1])
+                self.t = np.linspace(0, np.abs(4*np.pi/self.Ω4[i]), 1000)
+                if self.transition == '+5/2<->-3/2':
+                    self.t = np.linspace(0, np.abs(12*np.pi/self.Ω4[i]), 1000)
+                    
+                
+                self.simulate(self.t)
+                self.get_populations()
+                
+                p0 = [(1.2*np.abs(np.pi/self.Ω4[i])), 0,1]
+                if self.transition == '+5/2<->-3/2':
+                    p0 = [-3.3*np.pi/self.Ω4[i], 0,1]
+                    peaks, _ = find_peaks(self.m32,height=.95)
+                    p0 = [self.t[peaks[0]], 0,1]
+                    #p0 = [-np.pi/self.Ω4[i], 0,1]
+                    
+                if self.ls_854 != 0:
+                    p0 = [-3.3*np.pi/self.Ω4[i], 0,1]
+                    peaks, _ = find_peaks(1-self.p52,height=.8)
+                    p0 = [self.t[peaks[0]], 0,1]
+                    
+                bnds = [(10e-9,-.1,.6),(100000e-6,.1,1)]
+
+                
+
+                p,fit,error = exp.fitSinFull(self.t,self.m12,p0,bnds)
+                
+                if self.transition == '+5/2<->-3/2':
+                    p,fit,error = exp.fitSinFull(self.t,self.m32,p0,bnds)
+
+                if self.ls_854 != 0:
+                    p,fit,error = exp.fitSinFull(self.t,1 - self.p52,p0,bnds)
+                    
+                    
+                self.p52_bank.append(self.p52)
+                self.p32_bank.append(self.p32)
+                self.p12_bank.append(self.p12)
+                self.m12_bank.append(self.m12)
+                self.m32_bank.append(self.m32)
+                self.m52_bank.append(self.m52)
+                self.t_bank.append(self.t)
+                self.w_bank.append(self.ws)
+                self.y_bank.append(self.y)
+                self.res_fits.append(self.fit_res)
+
+                self.flop_fits.append(fit)
+                self.Ω4_num_bank = np.append(self.Ω4_num_bank, p[0])
+                self.δΩ4_num_bank = np.append(self.δΩ4_num_bank, error[0])
+                pbar_pwr.update(1)
+            
+        return                      
+    
+    # get analytics for higher order rabi frequencies and higher order stark shifts
+    def analytics(self, Pb_bank, sim_resonance = False):
+        # sim resonance is optional array of raman beam detuning values to include into the analytics at each power set point
+        
+        # arrays of each stark shift at each value of Pb_bank
+        # δij_bank is the j'th order stark shift on the i'th qudit state
+        self.δ02_bank = np.array(())
+        self.δ04_bank = np.array(())
+        self.δ06_bank = np.array(())
+        self.δ08_bank = np.array(())
+        
+        self.δ12_bank = np.array(())
+        self.δ14_bank = np.array(())
+        self.δ16_bank = np.array(())
+        self.δ18_bank = np.array(())
+        
+        self.δ22_bank = np.array(())
+        self.δ24_bank = np.array(())
+        self.δ26_bank = np.array(())
+        self.δ28_bank = np.array(())
+        
+        self.δ32_bank = np.array(())
+        self.δ34_bank = np.array(())
+        self.δ36_bank = np.array(())
+        self.δ38_bank = np.array(())
+        
+        self.δ42_bank = np.array(())
+        self.δ44_bank = np.array(())
+        self.δ46_bank = np.array(())
+        self.δ48_bank = np.array(())
+        
+        self.δ52_bank = np.array(())
+        self.δ54_bank = np.array(())
+        self.δ56_bank = np.array(())
+        self.δ58_bank = np.array(())
+        
+        # arrays of higher order rabi frequencies at each value of Pb_bank
+        # Ωij_k is the k'th order rabi frequency between qudit states i and j
+        self.Ω03_4 = np.array(())
+        self.Ω03_6 = np.array(())
+        self.Ω04_6 = np.array(())
+
+        self.wr = np.array(())
+        
+        for Pb in Pb_bank:
+            self.Pb = Pb   # update self.Pb out of Pb_bank array
+                      
+            if sim_resonance: 
+                ind = np.where(Pb_bank == Pb)[0][0]
+                self.ω = self.w_fit_bank[ind]
+                
+                if self.transition == '+5/2<->-3/2':
+                    self.ω = self.res_6[ind]*2*np.pi
+
+            # add in second order stark shifts due to F states by hand. 
+            # F state single beam rabi frequencies are all set to zero if self.F_states = False in get_rabi_frequencies()
+                      
+            δ02 = np.sum(self.f02(*self.nums)) +(self.Ω010b**2 + self.Ω010r**2 + self.Ω011b**2 + self.Ω011r**2 + self.Ω011b**2 + self.Ω011r**2)/(4*self.ΔF)
+            δ04 = np.sum(self.f04(*self.nums)) 
+            δ06 = np.sum(self.f06(*self.nums))
+            δ08 = np.sum(self.f08(*self.nums))
+
+            δ12 = np.sum(self.f12(*self.nums)) +(self.Ω111b**2 + self.Ω111r**2 + self.Ω112b**2 + self.Ω112r**2 + self.Ω113b**2 + self.Ω113r**2)/(4*self.ΔF)
+            δ14 = np.sum(self.f14(*self.nums))
+            δ16 = np.sum(self.f16(*self.nums))
+            δ18 = np.sum(self.f18(*self.nums))
+
+            δ22 = np.sum(self.f22(*self.nums)) +(self.Ω212b**2 + self.Ω212r**2 + self.Ω213b**2 + self.Ω213r**2 + self.Ω214b**2 + self.Ω214r**2)/(4*self.ΔF)
+            δ24 = np.sum(self.f24(*self.nums))
+            δ26 = np.sum(self.f26(*self.nums))
+            δ28 = np.sum(self.f28(*self.nums))
+
+            δ32 = np.sum(self.f32(*self.nums)) +(self.Ω313b**2 + self.Ω313r**2 + self.Ω314b**2 + self.Ω314r**2 + self.Ω315b**2 + self.Ω315r**2)/(4*self.ΔF)
+            δ34 = np.sum(self.f34(*self.nums))
+            δ36 = np.sum(self.f36(*self.nums))
+            δ38 = np.sum(self.f38(*self.nums))
+
+            δ42 = np.sum(self.f42(*self.nums)) +(self.Ω414b**2 + self.Ω414r**2 + self.Ω415b**2 + self.Ω415r**2 + self.Ω416b**2 + self.Ω416r**2)/(4*self.ΔF)
+            δ44 = np.sum(self.f44(*self.nums))
+            δ46 = np.sum(self.f46(*self.nums))
+            δ48 = np.sum(self.f48(*self.nums))
+
+            δ52 = np.sum(self.f52(*self.nums)) +(self.Ω515b**2 + self.Ω515r**2 + self.Ω516b**2 + self.Ω516r**2 + self.Ω517b**2 + self.Ω517r**2)/(4*self.ΔF)
+            δ54 = np.sum(self.f54(*self.nums))
+            δ56 = np.sum(self.f56(*self.nums))
+            δ58 = np.sum(self.f58(*self.nums))
+            
+            
+            δ0 = δ02 + δ04 + δ06 + δ08
+            δ1 = δ12 + δ14 + δ16 + δ18 
+            δ2 = δ22 + δ24 + δ26 + δ28
+            δ3 = δ32 + δ34 + δ36 + δ38
+            δ4 = δ42 + δ44 + δ46 + δ48
+            δ5 = δ52 + δ54 + δ56 + δ58
+            
+            # zeroth order
+            if self.ls_order == 0:
+                w01 = self.ω0
+                w12 = self.ω0
+                w23 = self.ω0
+                w34 = self.ω0
+                w45 = self.ω0
+
+            # second order
+            if self.ls_order == 2:
+                w01 = self.ω0 + δ02 - δ12
+                w12 = self.ω0 + δ12 - δ22
+                w23 = self.ω0 + δ22 - δ32
+                w34 = self.ω0 + δ32 - δ42
+                w45 = self.ω0 + δ42 - δ52
+
+            # fourth order
+            if self.ls_order == 4:
+
+                w01 = self.ω0 + δ02 + δ04 - δ12 - δ14
+                w12 = self.ω0 + δ12 + δ14 - δ22 - δ24
+                w23 = self.ω0 + δ22 + δ24 - δ32 - δ34
+                w34 = self.ω0 + δ32 + δ34 - δ42 - δ44
+                w45 = self.ω0 + δ42 + δ44 - δ52 - δ54
+
+            # sixth order
+            if self.ls_order == 6:
+                w01 = self.ω0 + δ02 + δ04 + δ06 - δ12 - δ14 - δ16
+                w12 = self.ω0 + δ12 + δ14 + δ16 - δ22 - δ24 - δ26
+                w23 = self.ω0 + δ22 + δ24 + δ26 - δ32 - δ34 - δ36
+                w34 = self.ω0 + δ32 + δ34 + δ36 - δ42 - δ44 - δ46
+                w45 = self.ω0 + δ42 + δ44 + δ46 - δ52 - δ54 - δ56
+
+            # eighth order
+            if self.ls_order == 8:
+                w01 = self.ω0 + δ02 + δ04 + δ06 + δ08 - δ12 - δ14 - δ16 - δ18
+                w12 = self.ω0 + δ12 + δ14 + δ16 + δ18 - δ22 - δ24 - δ26 - δ28
+                w23 = self.ω0 + δ22 + δ24 + δ26 + δ28 - δ32 - δ34 - δ36 - δ38
+                w34 = self.ω0 + δ32 + δ34 + δ36 + δ38 - δ42 - δ44 - δ46 - δ48
+                w45 = self.ω0 + δ42 + δ44 + δ46 + δ48 - δ52 - δ54 - δ56 - δ58
+                
+            self.ω01 = w01
+            self.ω12 = w12 + 1*self.ls_854
+            self.ω23 = w23 + 2*self.ls_854
+            self.ω34 = w34 + 3*self.ls_854
+            self.ω45 = w45 + 4*self.ls_854    
+                
+            self.get_rabi_frequencies()
+
+            Ω03_4 = np.sum(self.f03_4(*self.nums))
+            Ω03_6 = np.sum(self.f03_6(*self.nums))
+            Ω04_6 = np.sum(self.f04_6(*self.nums))
+            
+            Ω03_4_cf = np.sum(self.f03_4_cf(*self.nums))
+            Ω03_6_cf = np.sum(self.f03_6_cf(*self.nums))
+            Ω04_6_cf = np.sum(self.f04_6_cf(*self.nums))
+            
+            
+            wr = 3*self.ω0/2 + δ0/2 - δ3/2
+            
+            if self.transition == '+5/2<->-3/2' and self.ls_order != 2:
+                wr = 4*self.ω0/3 + (δ02 + δ04)/3 - (δ42 + δ44)/3
+            if self.transition == '+5/2<->-3/2' and self.ls_order == 2:
+                wr = 4*self.ω0/3 + (δ02 + δ04)/3 - (δ42 + δ44)/3
+                
+            if self.ls_854 != 0:
+                wr = self.ω0 + δ0 - δ1
+            
+            w01 = self.ω0 + δ0 - δ1
+            w12 = self.ω0 + δ1 - δ2
+            w23 = self.ω0 + δ2 - δ3
+            w34 = self.ω0 + δ3 - δ4
+            w45 = self.ω0 + δ4 - δ5
+            
+            if self.counter_rot == True:
+                Ω4 = Ω03_4_cf
+                Ω46 = Ω03_6_cf
+                if self.rabi_order == 6:
+                    Ω4 = Ω4 + Ω46
+                if self.transition == '+5/2<->-3/2':
+                    Ω4 = Ω04_6_cf
+            if self.counter_rot == False:
+                Ω4 = Ω03_4
+                Ω46 = Ω03_6
+                if self.rabi_order == 6:
+                    Ω4 = Ω4 + Ω46
+                if self.transition == '+5/2<->-3/2':
+                    Ω4 = Ω04_6_cf
+                
+            Ω4 = np.abs(Ω4)
+            
+            # Ω4 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b/((wr-w01)*8*self.Δ**2)\
+            #     +self.Ω06r*self.Ω16b*self.Ω17b*self.Ω37r/((wr-w01)*8*self.Δ*(-2*np.pi*658*1e12))\
+            #     -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ**2)\
+            #     -self.Ω06b*self.Ω26r*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ*(-2*np.pi*658*1e12))\
+            #     -self.Ω06r*self.Ω26b*self.Ω27b*self.Ω37r/((-wr+w01+w12)*8*self.Δ*(-2*np.pi*658*1e12))\
+            #     + self.Ω06b*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω38b/(32*(self.Δ**3)*(-wr+w01+w12)*w01)\
+            #     - self.Ω06r*self.Ω16b*self.Ω17b*self.Ω27b*self.Ω28r*self.Ω38b/(32*(self.Δ**3)*(-wr+w01+w12)*(wr-w01))\
+            #     + self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω38r/(32*(self.Δ**3)*(wr-w01)*w34)\
+            #     + self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28b*self.Ω38b/(32*(self.Δ**3)*(wr-w01)*w34)\
+            #     +self.Ω012r*self.Ω112b*self.Ω17r*self.Ω37b/((wr-w01)*8*self.Δ*self.ΔF) \
+            #     +self.Ω06r*self.Ω16b*self.Ω113r*self.Ω313b/((wr-w01)*8*self.Δ*self.ΔF) \
+            #     -self.Ω012r*self.Ω212b*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ*self.ΔF) \
+            #     -self.Ω06r*self.Ω26b*self.Ω214r*self.Ω314b/((-wr+w01+w12)*8*self.Δ*self.ΔF)
+            
+            # self.Ω4 = Ω06r*Ω16b*Ω17r*Ω37b/(8*(self.Δ**2)*δ1) \
+            #     - Ω06r*Ω26b*Ω28r*Ω38b/(8*(self.Δ**2)*δ2)\
+            #     + Ω06b*Ω16b*Ω17r*Ω27b*Ω28r*Ω38b/(32*(self.Δ**3)*δ2*ω01)\
+            #     - Ω06r*Ω16b*Ω17b*Ω27b*Ω28r*Ω38b/(32*(self.Δ**3)*δ2*δ1)\
+            #     + Ω06r*Ω16b*Ω17r*Ω27b*Ω28r*Ω38r/(32*(self.Δ**3)*δ1*ω34)\
+            #     + Ω06r*Ω16b*Ω17r*Ω27b*Ω28b*Ω38b/(32*(self.Δ**3)*δ1*ω34)
+            
+            
+            self.Ω06r_bank = np.append(self.Ω06r_bank, self.Ω06r)
+            self.Ω06b_bank = np.append(self.Ω06b_bank, self.Ω06b)
+
+            self.Ω16r_bank = np.append(self.Ω16r_bank, self.Ω16r)
+            self.Ω16b_bank = np.append(self.Ω16b_bank, self.Ω16b)
+            self.Ω17r_bank = np.append(self.Ω17r_bank, self.Ω17r)
+            self.Ω17b_bank = np.append(self.Ω17b_bank, self.Ω17b)
+
+            self.Ω26r_bank = np.append(self.Ω26r_bank, self.Ω26r)
+            self.Ω26b_bank = np.append(self.Ω26b_bank, self.Ω26b)
+            self.Ω27r_bank = np.append(self.Ω27r_bank, self.Ω27r)
+            self.Ω27b_bank = np.append(self.Ω27b_bank, self.Ω27b)
+            self.Ω28r_bank = np.append(self.Ω28r_bank, self.Ω28r)
+            self.Ω28b_bank = np.append(self.Ω28b_bank, self.Ω28b)
+
+            self.Ω37r_bank = np.append(self.Ω37r_bank, self.Ω37r)
+            self.Ω37b_bank = np.append(self.Ω37b_bank, self.Ω37b)
+            self.Ω38r_bank = np.append(self.Ω38r_bank, self.Ω38r)
+            self.Ω38b_bank = np.append(self.Ω38b_bank, self.Ω38b)
+            self.Ω39r_bank = np.append(self.Ω39r_bank, self.Ω39r)
+            self.Ω39b_bank = np.append(self.Ω39b_bank, self.Ω39b)
+
+            self.Ω48r_bank = np.append(self.Ω48r_bank, self.Ω48r)
+            self.Ω48b_bank = np.append(self.Ω48b_bank, self.Ω48b)
+            self.Ω49r_bank = np.append(self.Ω49r_bank, self.Ω49r)
+            self.Ω49b_bank = np.append(self.Ω49b_bank, self.Ω49b)
+
+            self.Ω59r_bank = np.append(self.Ω59r_bank, self.Ω59r)
+            self.Ω59b_bank = np.append(self.Ω59b_bank, self.Ω59b)
+        
+        
+            # self.Ω06r_bank = np.append(self.Ω06r_bank, self.Ω06r)
+            # self.Ω16b_bank = np.append(self.Ω16b_bank, self.Ω16b)
+            # self.Ω17r_bank = np.append(self.Ω17r_bank, self.Ω17r)
+            # self.Ω37b_bank = np.append(self.Ω37b_bank, self.Ω37b)
+            # self.Ω26b_bank = np.append(self.Ω26b_bank, self.Ω26b)
+            # self.Ω28r_bank = np.append(self.Ω28r_bank, self.Ω28r)
+            # self.Ω38b_bank = np.append(self.Ω38b_bank, self.Ω38b)
+            # self.Ω012r_bank = np.append(self.Ω012r_bank, self.Ω012r)
+            # self.Ω112b_bank = np.append(self.Ω112b_bank, self.Ω112b)
+            # self.Ω113r_bank = np.append(self.Ω113r_bank, self.Ω113r)
+            # self.Ω313b_bank = np.append(self.Ω313b_bank, self.Ω313b)
+            # self.Ω212b_bank = np.append(self.Ω212b_bank, self.Ω212b)
+            # self.Ω214r_bank = np.append(self.Ω214r_bank, self.Ω214r)
+            # self.Ω314b_bank = np.append(self.Ω314b_bank, self.Ω314b)
+            
+            self.wr_bank = np.append(self.wr_bank, wr)
+            self.w01_bank = np.append(self.w01_bank, w01)
+            self.w12_bank = np.append(self.w12_bank, w12)
+            self.w23_bank = np.append(self.w23_bank, w23)
+            self.w34_bank = np.append(self.w34_bank, w34)
+            self.w45_bank = np.append(self.w45_bank, w45)
+            #\
+                #     -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27r*self.Ω28r*self.Ω38b/((32*(self.Δ**3)*(wr-w01)*(-wr+w01+w12)))
+
+#             if self.transition == '+5/2<->-3/2':
+#                 #Ω4 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω48b/((32*(self.Δ**3)*(wr-w01)*(-wr+w23+w34))) -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b*self.Ω39r*self.Ω49b/((32*(self.Δ**3)*(wr-w01)*(wr-w34))) +self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b*self.Ω39r*self.Ω49b/((32*(self.Δ**3)*(-wr + w01 + w12)*(wr-w34))) +self.Ω06r*self.Ω26b*self.Ω28r*self.Ω28b*self.Ω28r*self.Ω48b/((32*(self.Δ**3)*(-wr + w01 + w12)*(-wr+w23+w34)))  
+                
+#                 t1 = -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(wr - w01)*(2*wr - w01 - w12))
+#                 t1F1 = -self.Ω012r*self.Ω112b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(2*wr - w01 - w12))
+#                 t1F2 = -self.Ω06r*self.Ω16b*self.Ω113r*self.Ω213b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(2*wr - w01 - w12))
+#                 t1F3 = -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(2*wr - w01 - w12))
+                
+#                 t2 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b*self.Ω39r*self.Ω49b/(32*(self.Δ**3)*(wr - w01)*(-2*wr + w01 + w12 + w23))
+#                 t2F1 = self.Ω012r*self.Ω112b*self.Ω17r*self.Ω37b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(-2*wr + w01 + w12 + w23))
+#                 t2F2 = self.Ω06r*self.Ω16b*self.Ω113r*self.Ω313b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(-2*wr + w01 + w12 + w23))
+#                 t2F3 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b*self.Ω315r*self.Ω415b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(-2*wr + w01 + w12 + w23))
+                
+#                 t3 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b*self.Ω39r*self.Ω49b/(32*(self.Δ**3)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
+#                 t3F1 = -self.Ω012r*self.Ω212b*self.Ω28r*self.Ω38b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
+#                 t3F2 = -self.Ω06r*self.Ω26b*self.Ω214r*self.Ω314b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
+#                 t3F3 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b*self.Ω315r*self.Ω415b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
+
+#                 t4 = self.Ω06r*self.Ω26b*self.Ω28r*self.Ω28b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+#                 t4F1 = self.Ω012r*self.Ω212b*self.Ω28r*self.Ω28b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+#                 t4F2 = self.Ω06r*self.Ω26b*self.Ω214r*self.Ω214b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+#                 t4F3 = self.Ω06r*self.Ω26b*self.Ω28r*self.Ω28b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+                
+#                 t5 = self.Ω06r*self.Ω26b*self.Ω26r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+#                 t5F1 = self.Ω012r*self.Ω212b*self.Ω26r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+#                 t5F2 = self.Ω06r*self.Ω26b*self.Ω212r*self.Ω212b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+#                 t5F3 = self.Ω06r*self.Ω26b*self.Ω26r*self.Ω26b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
+                
+                
+#                 t6 = -self.Ω06r*self.Ω06b*self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(wr)*(2*wr - w01 - w12))
+#                 t6F1 = -self.Ω012r*self.Ω012b*self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr)*(2*wr - w01 - w12))
+#                 t6F2 = -self.Ω06r*self.Ω06b*self.Ω012r*self.Ω212b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr)*(2*wr - w01 - w12))
+#                 t6F3 = -self.Ω06r*self.Ω06b*self.Ω06r*self.Ω26b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(wr)*(2*wr - w01 - w12))
+                
+#                 t7 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b*self.Ω48r*self.Ω48b/(32*(self.Δ**3)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
+#                 t7F1 = -self.Ω012r*self.Ω212b*self.Ω28r*self.Ω48b*self.Ω48r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
+#                 t7F2 = -self.Ω06r*self.Ω26b*self.Ω214r*self.Ω414b*self.Ω48r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
+#                 t7F3 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b*self.Ω414r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
+
+#                 Ω4 = t1 + t1F1 + t1F2 + t1F3 + t2 + t2F1 + t2F2 + t2F3 + t3 + t3F1 + t3F2 + t3F3 + t4 + t4F1 + t4F2 + t4F3 + t5 + t5F1 + t5F2 + t5F3 + t6 + t6F1 + t6F2 + t6F3 + t7 + t7F1 + t7F2 + t7F3 
+                
+            if self.ls_854 != 0:
+                Ω4 = self.Ω06r*self.Ω16b/(2*self.Δ)
+                
+#             Ω41 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b/((wr-w01)*8*self.Δ**2)
+#             Ω42 =-self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ**2)
+#             Ω61 = self.Ω06b*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω38b/((32*(self.Δ**3)*(w01)*(-wr+w01+w12)))
+#             Ω62 =-self.Ω06r*self.Ω16b*self.Ω17b*self.Ω27b*self.Ω28r*self.Ω38b/((32*(self.Δ**3)*(wr - w01)*(-wr+w01+w12)))
+#             Ω63 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28b*self.Ω38b/((32*(self.Δ**3)*(w34)*(wr-w01)))
+
+#             Ω4 = Ω41 + Ω42 + Ω61 + Ω62 + Ω63
+#             Ω4_no6 = Ω41 + Ω42
+
+            self.Ω4 = np.append(self.Ω4, Ω4)
+            #self.Ω4_no6 = np.append(self.Ω4_no6, Ω4_no6)
+            self.wr = np.append(self.wr, wr)
+
+            self.δ02_bank = np.append(self.δ02_bank, δ02) 
+            self.δ04_bank = np.append(self.δ04_bank, δ04)
+            self.δ06_bank = np.append(self.δ06_bank, δ06)
+            self.δ08_bank = np.append(self.δ08_bank, δ08)
+
+            self.δ12_bank = np.append(self.δ12_bank, δ12)
+            self.δ14_bank = np.append(self.δ14_bank, δ14)
+            self.δ16_bank = np.append(self.δ16_bank, δ16)
+            self.δ18_bank = np.append(self.δ18_bank, δ18)
+
+            self.δ22_bank = np.append(self.δ22_bank, δ22)
+            self.δ24_bank = np.append(self.δ24_bank, δ24)
+            self.δ26_bank = np.append(self.δ26_bank, δ26)
+            self.δ28_bank = np.append(self.δ28_bank, δ28)
+
+            self.δ32_bank = np.append(self.δ32_bank, δ32) 
+            self.δ34_bank = np.append(self.δ34_bank, δ34)
+            self.δ36_bank = np.append(self.δ36_bank, δ36)
+            self.δ38_bank = np.append(self.δ38_bank, δ38)
+
+            self.δ42_bank = np.append(self.δ42_bank, δ42) 
+            self.δ44_bank = np.append(self.δ44_bank, δ44)
+            self.δ46_bank = np.append(self.δ46_bank, δ46)
+            self.δ48_bank = np.append(self.δ48_bank, δ48)
+
+            self.δ52_bank = np.append(self.δ52_bank, δ52) 
+            self.δ54_bank = np.append(self.δ54_bank, δ54)
+            self.δ56_bank = np.append(self.δ56_bank, δ56)
+            self.δ58_bank = np.append(self.δ58_bank, δ58)
+            
+        self.δ0 = self.δ02_bank + self.δ04_bank + self.δ06_bank + self.δ08_bank
+        self.δ1 = self.δ12_bank + self.δ14_bank + self.δ16_bank + self.δ18_bank
+        self.δ2 = self.δ22_bank + self.δ24_bank + self.δ26_bank + self.δ28_bank
+        self.δ3 = self.δ32_bank + self.δ34_bank + self.δ36_bank + self.δ38_bank
+        self.δ4 = self.δ42_bank + self.δ44_bank + self.δ46_bank + self.δ48_bank
+        self.δ5 = self.δ52_bank + self.δ54_bank + self.δ56_bank + self.δ58_bank
+
+        return
+
+                      
+    # reads in numpy arrays of higher order lightshifts and rabi frequencies. Reading in higher order terms takes a while, ideally do once per simulation instanciation
+    def get_f(self):   # f is a function that has an array of sympy variables saved, along with an array of sympy expressions made up of the sympy variables.
+                       # feeding in an array of numbers that map one-to-one to sympy variables, f computes the value of each sympy expression saved in the stored array
+                      
+        path_ls = "\\Users\\Gregory\\Ca40_multi_photon\\stark_shifts\\"   # path pointing to where higher order stark shift arrays are saved
+        path_rf = "\\Users\\Gregory\\Ca40_multi_photon\\rabi_frequencies\\"   # path pointing to higher order rabi frequencies
+
+        if not self.carrier:   # when driving +5/2<->+3/2 the resonance makes it so certain terms do not contribute to stark shifts. Don't need to filter these terms out in this case
+                     
+            # read in stark shifts
+            # fij() computes the jth order stark shift on the qudit state labelled i
+            if not self.counter:   # not including counter rotating terms
+                                  # dont wast time reading in long functions youre not going to use
+
+                if self.ls_order >= 2:   # read in second order terms           
+                    self.f02 = sp.lambdify(self.symbols,np.load(path_ls + "02.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f12 = sp.lambdify(self.symbols,np.load(path_ls + "12.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f22 = sp.lambdify(self.symbols,np.load(path_ls + "22.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f32 = sp.lambdify(self.symbols,np.load(path_ls + "32.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f42 = sp.lambdify(self.symbols,np.load(path_ls + "42.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f52 = sp.lambdify(self.symbols,np.load(path_ls + "52.npy", allow_pickle=True).tolist(),modules='numpy')
+
+                    if self.ls_order >= 4:   # fourth order terms   
+                        self.f04 = sp.lambdify(self.symbols,np.load(path_ls + "04.npy", allow_pickle=True).tolist(),modules='numpy')
+                        self.f14 = sp.lambdify(self.symbols,np.load(path_ls + "14.npy", allow_pickle=True).tolist(),modules='numpy')          
+                        self.f24 = sp.lambdify(self.symbols,np.load(path_ls + "24.npy", allow_pickle=True).tolist(),modules='numpy')
+                        self.f34 = sp.lambdify(self.symbols,np.load(path_ls + "34.npy", allow_pickle=True).tolist(),modules='numpy')          
+                        self.f44 = sp.lambdify(self.symbols,np.load(path_ls + "44.npy", allow_pickle=True).tolist(),modules='numpy')
+                        self.f54 = sp.lambdify(self.symbols,np.load(path_ls + "54.npy", allow_pickle=True).tolist(),modules='numpy')          
+
+                        if self.ls_order >= 6:   # sixth order terms
+                            self.f06 = sp.lambdify(self.symbols,np.load(path_ls + "06.npy", allow_pickle=True).tolist(),modules='numpy')
+                            self.f16 = sp.lambdify(self.symbols,np.load(path_ls + "16.npy", allow_pickle=True).tolist(),modules='numpy')
+                            self.f26 = sp.lambdify(self.symbols,np.load(path_ls + "26.npy", allow_pickle=True).tolist(),modules='numpy')          
+                            self.f36 = sp.lambdify(self.symbols,np.load(path_ls + "36.npy", allow_pickle=True).tolist(),modules='numpy')          
+                            self.f46 = sp.lambdify(self.symbols,np.load(path_ls + "46.npy", allow_pickle=True).tolist(),modules='numpy')          
+                            self.f56 = sp.lambdify(self.symbols,np.load(path_ls + "56.npy", allow_pickle=True).tolist(),modules='numpy')   
+
+                            if self.ls_order >= 8:   # eighth order terms
+                                self.f08 = sp.lambdify(self.symbols,np.load(path_ls + "08.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f18 = sp.lambdify(self.symbols,np.load(path_ls + "18.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f28 = sp.lambdify(self.symbols,np.load(path_ls + "28.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f38 = sp.lambdify(self.symbols,np.load(path_ls + "38.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f48 = sp.lambdify(self.symbols,np.load(path_ls + "48.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f58 = sp.lambdify(self.symbols,np.load(path_ls + "58.npy", allow_pickle=True).tolist(),modules='numpy')
+
+            if self.counter:   # stark shifts including counter rotating terms up to fourth order
+
+                if self.ls_order >= 2:   # read in second order terms           
+                    self.f02 = sp.lambdify(self.symbols,np.load(path_ls + "02_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f12 = sp.lambdify(self.symbols,np.load(path_ls + "12_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f22 = sp.lambdify(self.symbols,np.load(path_ls + "22_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f32 = sp.lambdify(self.symbols,np.load(path_ls + "32_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f42 = sp.lambdify(self.symbols,np.load(path_ls + "42_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                    self.f52 = sp.lambdify(self.symbols,np.load(path_ls + "52_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+
+                    if self.ls_order >= 4:   # fourth order terms   
+                        self.f04 = sp.lambdify(self.symbols,np.load(path_ls + "04_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                        self.f14 = sp.lambdify(self.symbols,np.load(path_ls + "14_counter.npy", allow_pickle=True).tolist(),modules='numpy')          
+                        self.f24 = sp.lambdify(self.symbols,np.load(path_ls + "24_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                        self.f34 = sp.lambdify(self.symbols,np.load(path_ls + "34_counter.npy", allow_pickle=True).tolist(),modules='numpy')          
+                        self.f44 = sp.lambdify(self.symbols,np.load(path_ls + "44_counter.npy", allow_pickle=True).tolist(),modules='numpy')
+                        self.f54 = sp.lambdify(self.symbols,np.load(path_ls + "54_counter.npy", allow_pickle=True).tolist(),modules='numpy')          
+
+                        if self.ls_order >= 6:   # sixth order terms
+                            self.f06 = sp.lambdify(self.symbols,np.load(path_ls + "06.npy", allow_pickle=True).tolist(),modules='numpy')
+                            self.f16 = sp.lambdify(self.symbols,np.load(path_ls + "16.npy", allow_pickle=True).tolist(),modules='numpy')
+                            self.f26 = sp.lambdify(self.symbols,np.load(path_ls + "26.npy", allow_pickle=True).tolist(),modules='numpy')          
+                            self.f36 = sp.lambdify(self.symbols,np.load(path_ls + "36.npy", allow_pickle=True).tolist(),modules='numpy')          
+                            self.f46 = sp.lambdify(self.symbols,np.load(path_ls + "46.npy", allow_pickle=True).tolist(),modules='numpy')          
+                            self.f56 = sp.lambdify(self.symbols,np.load(path_ls + "56.npy", allow_pickle=True).tolist(),modules='numpy')   
+
+                            if self.ls_order >= 8:   # eighth order terms
+                                self.f08 = sp.lambdify(self.symbols,np.load(path_ls + "08.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f18 = sp.lambdify(self.symbols,np.load(path_ls + "18.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f28 = sp.lambdify(self.symbols,np.load(path_ls + "28.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f38 = sp.lambdify(self.symbols,np.load(path_ls + "38.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f48 = sp.lambdify(self.symbols,np.load(path_ls + "48.npy", allow_pickle=True).tolist(),modules='numpy')
+                                self.f58 = sp.lambdify(self.symbols,np.load(path_ls + "58.npy", allow_pickle=True).tolist(),modules='numpy')
+                      
+        if self.carrier:   # Now need to filter out terms that drive the resonance, and do not contribute to stark shifts
+                
+            if not self.counter:   # not including counter rotating terms
+
+                if self.ls_order >= 2:   # read in second order terms           
+                    self.f02 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "02.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f12 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "12.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f22 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "22.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f32 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "32.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f42 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "42.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f52 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "52.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+
+                    if self.ls_order >= 4:   # fourth order terms   
+                        self.f04 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "04.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                        self.f14 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "14.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')      
+                        self.f24 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "24.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                        self.f34 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "34.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')     
+                        self.f44 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "44.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                        self.f54 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "54.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')     
+
+                        if self.ls_order >= 6:   # sixth order terms
+                            self.f06 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "06.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                            self.f16 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "16.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                            self.f26 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "26.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')         
+                            self.f36 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "36.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')        
+                            self.f46 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "46.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')         
+                            self.f56 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "56.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')   
+
+                            if self.ls_order >= 8:   # eighth order terms
+                                self.f08 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "08.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f18 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "18.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f28 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "28.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f38 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "38.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f48 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "48.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f58 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "58.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+
+            if self.counter:   # stark shifts including counter rotating terms up to fourth order
+
+                if self.ls_order >= 2:   # read in second order terms           
+                    self.f02 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "02_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f12 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "12_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f22 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "22_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f32 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "32_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f42 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "42_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                    self.f52 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "52_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+
+                    if self.ls_order >= 4:   # fourth order terms   
+                        self.f04 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "04_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                        self.f14 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "14_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')      
+                        self.f24 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "24_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                        self.f34 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "34_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')     
+                        self.f44 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "44_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                        self.f54 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "54_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')     
+
+                        if self.ls_order >= 6:   # sixth order terms
+                            self.f06 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "06.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                            self.f16 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "16.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                            self.f26 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "26.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')         
+                            self.f36 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "36.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')        
+                            self.f46 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "46.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')         
+                            self.f56 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "56.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')   
+
+                            if self.ls_order >= 8:   # eighth order terms
+                                self.f08 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "08.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f18 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "18.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f28 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "28.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f38 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "38.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f48 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "48.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+                                self.f58 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "58.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
+
+        return               
+                      
+                      
+                      
+                      
+                      
+                      
+                      
+                      
+                      
     
