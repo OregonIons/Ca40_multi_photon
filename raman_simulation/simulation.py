@@ -24,7 +24,7 @@ class sim:
                  ΔF = -2*np.pi*1322e12,   # F7/2 detuning
                  carrier = False,   # True if driving +5/2<->+3/2 two-photon
                  ls_854 = 0,   # Lightshift on +1/2 from 854 beam (0 if carrier = False)
-                 μF = 2.309,   # matrix element to the F state manifolds
+                 μF = 2.309,   # matrix element to the F state manifolds, set to zero if not want to include F states
                  PS_power = 2,   # sin ramp exponent in pulse shaping
                  counter_rot = False,   # True if include counter rotating terms in sim / analytics
                  ϕ = 0,   # phase difference between Raman beams
@@ -103,7 +103,7 @@ class sim:
         self.d52_splittings = np.array([2.51487242, 2.40204469, 2.54989117, 2.4705837 , 2.5844747 ,2.53840501, 2.61883663, 2.60509844, 2.65297022, 2.67113929])
         self.δd52_splittings = np.array([3.81506537e-05, 6.68857779e-05, 3.55727141e-05, 7.62923892e-05, 6.38425333e-05, 5.22479098e-05, 5.82881747e-05, 7.64665084e-05, 5.10474521e-05, 5.32115225e-05])
         self.rpi_splittings = np.array([100, 195, 100, 195, 100, 195, 100, 195, 100, 195])
-
+        
         return
 
     def get_rabi_frequencies(self):
@@ -230,47 +230,48 @@ class sim:
         Ω516CG = Ca40_mat_dict_F['-5/2->-5/2']
         Ω517CG = Ca40_mat_dict_F['-5/2->-7/2']
         
-        μF = self.μF   # matrix element
+        μF = self.μF   # matrix element to F manifolds
+        μP = 3.283
         
         # Rsig beam F state single beam rabi frequencies
-        self.Ω010r = cr_sp*Ω010CG*μF/3.283   # divided by P3/2 matrix element
-        self.Ω011r = cr_pi*Ω011CG*μF/3.283
-        self.Ω012r = cr_sm*Ω012CG*μF/3.283
-        self.Ω111r = cr_sp*Ω111CG*μF/3.283
-        self.Ω112r = cr_pi*Ω112CG*μF/3.283
-        self.Ω113r = cr_sm*Ω113CG*μF/3.283
-        self.Ω212r = cr_sp*Ω212CG*μF/3.283
-        self.Ω213r = cr_pi*Ω213CG*μF/3.283
-        self.Ω214r = cr_sm*Ω214CG*μF/3.283
-        self.Ω313r = cr_sp*Ω313CG*μF/3.283
-        self.Ω314r = cr_pi*Ω314CG*μF/3.283
-        self.Ω315r = cr_sm*Ω315CG*μF/3.283
-        self.Ω414r = cr_sp*Ω414CG*μF/3.283
-        self.Ω415r = cr_pi*Ω415CG*μF/3.283
-        self.Ω416r = cr_sm*Ω416CG*μF/3.283
-        self.Ω515r = cr_sp*Ω515CG*μF/3.283
-        self.Ω516r = cr_pi*Ω516CG*μF/3.283
-        self.Ω517r = cr_sm*Ω517CG*μF/3.283
+        self.Ω010r = cr_sp*Ω010CG*μF/μP   # divided by P3/2 matrix element, need relative strength
+        self.Ω011r = cr_pi*Ω011CG*μF/μP
+        self.Ω012r = cr_sm*Ω012CG*μF/μP
+        self.Ω111r = cr_sp*Ω111CG*μF/μP
+        self.Ω112r = cr_pi*Ω112CG*μF/μP
+        self.Ω113r = cr_sm*Ω113CG*μF/μP
+        self.Ω212r = cr_sp*Ω212CG*μF/μP
+        self.Ω213r = cr_pi*Ω213CG*μF/μP
+        self.Ω214r = cr_sm*Ω214CG*μF/μP
+        self.Ω313r = cr_sp*Ω313CG*μF/μP
+        self.Ω314r = cr_pi*Ω314CG*μF/μP
+        self.Ω315r = cr_sm*Ω315CG*μF/μP
+        self.Ω414r = cr_sp*Ω414CG*μF/μP
+        self.Ω415r = cr_pi*Ω415CG*μF/μP
+        self.Ω416r = cr_sm*Ω416CG*μF/μP
+        self.Ω515r = cr_sp*Ω515CG*μF/μP
+        self.Ω516r = cr_pi*Ω516CG*μF/μP
+        self.Ω517r = cr_sm*Ω517CG*μF/μP
         
         # Rpi beam F state single beam rabi frequencies
-        self.Ω010b = cb_sp*Ω010CG*μF/3.283
-        self.Ω011b = cb_pi*Ω011CG*μF/3.283
-        self.Ω012b = cb_sm*Ω012CG*μF/3.283
-        self.Ω111b = cb_sp*Ω111CG*μF/3.283
-        self.Ω112b = cb_pi*Ω112CG*μF/3.283
-        self.Ω113b = cb_sm*Ω113CG*μF/3.283
-        self.Ω212b = cb_sp*Ω212CG*μF/3.283
-        self.Ω213b = cb_pi*Ω213CG*μF/3.283
-        self.Ω214b = cb_sm*Ω214CG*μF/3.283
-        self.Ω313b = cb_sp*Ω313CG*μF/3.283
-        self.Ω314b = cb_pi*Ω314CG*μF/3.283
-        self.Ω315b = cb_sm*Ω315CG*μF/3.283
-        self.Ω414b = cb_sp*Ω414CG*μF/3.283
-        self.Ω415b = cb_pi*Ω415CG*μF/3.283
-        self.Ω416b = cb_sm*Ω416CG*μF/3.283
-        self.Ω515b = cb_sp*Ω515CG*μF/3.283
-        self.Ω516b = cb_pi*Ω516CG*μF/3.283
-        self.Ω517b = cb_sm*Ω517CG*μF/3.283  
+        self.Ω010b = cb_sp*Ω010CG*μF/μP
+        self.Ω011b = cb_pi*Ω011CG*μF/μP
+        self.Ω012b = cb_sm*Ω012CG*μF/μP
+        self.Ω111b = cb_sp*Ω111CG*μF/μP
+        self.Ω112b = cb_pi*Ω112CG*μF/μP
+        self.Ω113b = cb_sm*Ω113CG*μF/μP
+        self.Ω212b = cb_sp*Ω212CG*μF/μP
+        self.Ω213b = cb_pi*Ω213CG*μF/μP
+        self.Ω214b = cb_sm*Ω214CG*μF/μP
+        self.Ω313b = cb_sp*Ω313CG*μF/μP
+        self.Ω314b = cb_pi*Ω314CG*μF/μP
+        self.Ω315b = cb_sm*Ω315CG*μF/μP
+        self.Ω414b = cb_sp*Ω414CG*μF/μP
+        self.Ω415b = cb_pi*Ω415CG*μF/μP
+        self.Ω416b = cb_sm*Ω416CG*μF/μP
+        self.Ω515b = cb_sp*Ω515CG*μF/μP
+        self.Ω516b = cb_pi*Ω516CG*μF/μP
+        self.Ω517b = cb_sm*Ω517CG*μF/3μP 
         
         # create sympy variables of single beam rabi frequencies
         Ω06r, Ω16r, Ω17r, Ω26r, Ω27r, Ω28r, Ω37r, Ω38r, Ω39r, Ω48r, Ω49r, Ω59r = sp.symbols('Ω06r Ω16r Ω17r Ω26r Ω27r Ω28r Ω37r Ω38r Ω39r Ω48r Ω49r Ω59r')
@@ -304,7 +305,6 @@ class sim:
                     self.Ω012r, self.Ω112r, self.Ω212r, self.Ω113r, self.Ω213r, self.Ω313r, self.Ω214r, self.Ω314r,  self.Ω414r, self.Ω315r, self.Ω415r, self.Ω515r, 
                     self.Ω012b, self.Ω112b, self.Ω212b, self.Ω113b, self.Ω213b, self.Ω313b, self.Ω214b, self.Ω314b,  self.Ω414b, self.Ω315b, self.Ω415b, self.Ω515b,
                     self.Δ, self.Δc, self.ΔF, self.ω, self.ω0, self.ω01, self.ω12, self.ω23, self.ω34, self.ω45)          
-        
         return
     
     def simulate(self, t):
@@ -429,7 +429,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω06b*Ω26b*np.exp(+2j*ω0*t) + Ω06r*Ω26b*np.exp(-1j*(ω-2*ω0)*t +1j*ϕ) + Ω06b*Ω26r*np.exp(+1j*(ω+2*ω0)*t -1j*ϕ) + Ω06r*Ω26r*np.exp(+2j*ω0*t))/(-4*self.Δ)
-    
         def H11_t(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -450,7 +449,7 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω17b*Ω37b*np.exp(+2j*ω0*t) +Ω17r*Ω37b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) +Ω17b*Ω37r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ) +Ω17r*Ω37r*np.exp(+2j*ω0*t) )/(-4*self.Δ)
-        
+        # 854 lightshift is included in H22(t). Also included in H33, H44, H55, with increasing magnitude as governed by CG coefficients
         def H22_t(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -471,7 +470,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω28b*Ω48b*np.exp(+2j*ω0*t) + Ω28r*Ω48b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) + Ω28b*Ω48r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ)+ Ω28r*Ω48r*np.exp(+2j*ω0*t))/(-4*self.Δ)
-        
         def H33_t(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -492,7 +490,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω39b*Ω59b*np.exp(+2j*ω0*t) +Ω39r*Ω59b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) +Ω39b*Ω59r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ)  +Ω39r*Ω59r*np.exp(+2j*ω0*t))/(-4*self.Δ)
-        
         def H44_t(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -510,10 +507,7 @@ class sim:
             ω0 = args['ω0']
             return -(Ω59b**2 + Ω59b*Ω59r*np.exp(-1j*ω*t+1j*ϕ) + Ω59b*Ω59r*np.exp(+1j*ω*t-1j*ϕ) +Ω59r**2)/(-4*self.Δ) - 10*self.ls_854
         
-        
-        
         # F states
-        
         def H00_tf(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -537,7 +531,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω012b*Ω212b*np.exp(+2j*ω0*t) + Ω012r*Ω212b*np.exp(-1j*(ω-2*ω0)*t +1j*ϕ) + Ω012b*Ω212r*np.exp(+1j*(ω+2*ω0)*t -1j*ϕ) + Ω012r*Ω212r*np.exp(+2j*ω0*t))/(-4*self.ΔF)
-        
         def H11_tf(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -559,7 +552,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω113b*Ω313b*np.exp(+2j*ω0*t) +Ω113r*Ω313b*np.exp(-1j*(ω-2*ω0)*t-1j*ϕ) +Ω113b*Ω313r*np.exp(+1j*(ω+2*ω0)*t+1j*ϕ) +Ω113r*Ω313r*np.exp(+2j*ω0*t) )/(-4*self.ΔF)
-        
         def H22_tf(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -580,7 +572,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω214b*Ω414b*np.exp(+2j*ω0*t) + Ω214r*Ω414b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) + Ω214b*Ω414r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ)+ Ω214r*Ω414r*np.exp(+2j*ω0*t))/(-4*self.ΔF)
-        
         def H33_tf(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -601,7 +592,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω315b*Ω515b*np.exp(+2j*ω0*t) +Ω315r*Ω515b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) +Ω315b*Ω515r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ)  +Ω315r*Ω515r*np.exp(+2j*ω0*t))/(-4*self.ΔF)
-        
         def H44_tf(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -624,7 +614,7 @@ class sim:
                    -(Ω516b**2 + Ω516r**2 + Ω516r*Ω516b*(np.exp(-1j*ω*t) + np.exp(1j*ω*t)) + Ω517b**2 + Ω517r**2 + Ω517r*Ω517b*(np.exp(-1j*ω*t) + np.exp(1j*ω*t)))/(-4*self.ΔF)
         
         #  counter rotating terms
-        ϕ = -ϕ    
+        ϕ = -ϕ   # relative phase switches signs for these terms    
         def H00_tc(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -645,7 +635,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω06bc*Ω26bc*np.exp(+2j*ω0*t) + Ω06rc*Ω26bc*np.exp(-1j*(-ω-2*ω0)*t +1j*ϕ) + Ω06bc*Ω26rc*np.exp(+1j*(-ω+2*ω0)*t -1j*ϕ) + Ω06rc*Ω26rc*np.exp(+2j*ω0*t))/(-4*self.Δc)
-
         def H11_tc(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -666,7 +655,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω17bc*Ω37bc*np.exp(+2j*ω0*t) +Ω17rc*Ω37bc*np.exp(-1j*(-ω-2*ω0)*t-1j*ϕ) +Ω17bc*Ω37rc*np.exp(+1j*(-ω+2*ω0)*t+1j*ϕ) +Ω17rc*Ω37rc*np.exp(+2j*ω0*t) )/(-4*self.Δc)
-
         def H22_tc(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -687,7 +675,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω28bc*Ω48bc*np.exp(+2j*ω0*t) + Ω28rc*Ω48bc*np.exp(-1j*(-ω-2*ω0)*t+1j*ϕ) + Ω28bc*Ω48rc*np.exp(+1j*(-ω+2*ω0)*t-1j*ϕ)+ Ω28rc*Ω48rc*np.exp(+2j*ω0*t))/(-4*self.Δc)
-
         def H33_tc(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -708,7 +695,6 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω39bc*Ω59bc*np.exp(+2j*ω0*t) +Ω39rc*Ω59bc*np.exp(-1j*(-ω-2*ω0)*t+1j*ϕ) +Ω39bc*Ω59rc*np.exp(+1j*(-ω+2*ω0)*t-1j*ϕ)  +Ω39rc*Ω59rc*np.exp(+2j*ω0*t))/(-4*self.Δc)
-
         def H44_tc(t,args):
             ω = args['ω']
             ω0 = args['ω0']
@@ -721,255 +707,35 @@ class sim:
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω49bc*Ω59bc*np.exp(+1j*ω0*t) + Ω49rc*Ω59bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) +Ω49rc*Ω59rc*np.exp(+1j*(ω0)*t) + Ω49bc*Ω59rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ))/(-4*self.Δc)
-        
         def H55_tc(t,args):
             ω = args['ω']
             ω0 = args['ω0']
             return -(Ω59bc**2 + Ω59bc*Ω59rc*np.exp(1j*ω*t+1j*ϕ) + Ω59bc*Ω59rc*np.exp(-1j*ω*t-1j*ϕ) +Ω59rc**2)/(-4*self.Δc) 
-        
-#         # F states
-        
-#         def H00_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω012b**2 + Ω012b*Ω012r*np.exp(-1j*ω*t + 1j*ϕ)+ Ω012b*Ω012r*np.exp(+1j*ω*t - 1j*ϕ) + Ω012r**2)/(-4*self.ΔF)\
-#                    -(Ω010b**2 + Ω010r**2 + Ω010r*Ω010b*(np.exp(-1j*ω*t) + np.exp(1j*ω*t)) + Ω011b**2 + Ω011r**2 + Ω011r*Ω011b*(np.exp(-1j*ω*t) + np.exp(1j*ω*t)))/(-4*self.ΔF)
-#         def H01_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω012b*Ω112b*np.exp(-1j*ω0*t) + Ω012r*Ω112b*np.exp(+1j*(ω-ω0)*t -1j*ϕ) + Ω012b*Ω112r*np.exp(-1j*(ω+ω0)*t +1j*ϕ) + Ω012r*Ω112r*np.exp(-1j*(ω0)*t))/(-4*self.ΔF)\
-#                    -(Ω011b*Ω111b*np.exp(-1j*ω0*t) + Ω011r*Ω111b*np.exp(+1j*(ω-ω0)*t -1j*ϕ) + Ω011b*Ω111r*np.exp(-1j*(ω+ω0)*t +1j*ϕ) + Ω011r*Ω111r*np.exp(-1j*(ω0)*t))/(-4*self.ΔF)
-#         def H01d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω012b*Ω112b*np.exp(+1j*ω0*t) + Ω012r*Ω112b*np.exp(-1j*(ω-ω0)*t +1j*ϕ) + Ω012b*Ω112r*np.exp(+1j*(ω+ω0)*t -1j*ϕ) + Ω012r*Ω112r*np.exp(+1j*(ω0)*t) )/(-4*self.ΔF)\
-#                    -(Ω011b*Ω111b*np.exp(+1j*ω0*t) + Ω011r*Ω111b*np.exp(-1j*(ω-ω0)*t +1j*ϕ) + Ω011b*Ω111r*np.exp(+1j*(ω+ω0)*t -1j*ϕ) + Ω011r*Ω111r*np.exp(+1j*(ω0)*t) )/(-4*self.ΔF)
-#         def H02_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω012b*Ω212b*np.exp(-2j*ω0*t) + Ω012r*Ω212b*np.exp(+1j*(ω-2*ω0)*t -1j*ϕ) + Ω012b*Ω212r*np.exp(-1j*(ω+2*ω0)*t +1j*ϕ) + Ω012r*Ω212r*np.exp(-2j*ω0*t))/(-4*self.ΔF)
-#         def H02d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω012b*Ω212b*np.exp(+2j*ω0*t) + Ω012r*Ω212b*np.exp(-1j*(ω-2*ω0)*t +1j*ϕ) + Ω012b*Ω212r*np.exp(+1j*(ω+2*ω0)*t -1j*ϕ) + Ω012r*Ω212r*np.exp(+2j*ω0*t))/(-4*self.ΔF)
-        
-#         def H11_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω112b**2 + Ω112r**2 + Ω113b**2 + Ω113b*Ω113r*np.exp(-1j*ω*t +1j*ϕ)+ Ω113b*Ω113r*np.exp(+1j*ω*t -1j*ϕ) + Ω113r**2 + Ω112b*Ω112r*np.exp(-1j*ω*t +1j*ϕ)+ Ω112b*Ω112r*np.exp(+1j*ω*t -1j*ϕ))/(-4*self.ΔF) \
-#                    -(Ω111b**2 + Ω111r**2)/(-4*self.ΔF) 
-#         def H12_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω112b*Ω212b*np.exp(-1j*ω0*t) + Ω112r*Ω212b*np.exp(+1j*(ω-ω0)*t-1j*ϕ)+ Ω112b*Ω212r*np.exp(-1j*(ω+ω0)*t +1j*ϕ) + Ω112r*Ω212r*np.exp(-1j*(ω0)*t) + Ω213b*Ω113b*np.exp(-1j*ω0*t) + Ω113r*Ω213b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) + Ω113b*Ω213r*np.exp(-1j*(ω+ω0)*t+1j*ϕ) + Ω113r*Ω213r*np.exp(-1j*(ω0)*t))/(-4*self.ΔF)
-#         def H12d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω112b*Ω212b*np.exp(+1j*ω0*t) + Ω112r*Ω212b*np.exp(-1j*(ω-ω0)*t+1j*ϕ)+ Ω112b*Ω212r*np.exp(+1j*(ω+ω0)*t -1j*ϕ) + Ω112r*Ω212r*np.exp(+1j*(ω0)*t) + Ω213b*Ω113b*np.exp(+1j*ω0*t) + Ω113r*Ω213b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) + Ω113b*Ω213r*np.exp(+1j*(ω+ω0)*t-1j*ϕ) + Ω113r*Ω213r*np.exp(+1j*(ω0)*t))/(-4*self.ΔF)
-#         def H13_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω113b*Ω313b*np.exp(-2j*ω0*t) +Ω113r*Ω313b*np.exp(+1j*(ω-2*ω0)*t+1j*ϕ) +Ω113b*Ω313r*np.exp(-1j*(ω+2*ω0)*t-1j*ϕ) +Ω113r*Ω313r*np.exp(-2j*ω0*t))/(-4*self.ΔF)
-#         def H13d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω113b*Ω313b*np.exp(+2j*ω0*t) +Ω113r*Ω313b*np.exp(-1j*(ω-2*ω0)*t-1j*ϕ) +Ω113b*Ω313r*np.exp(+1j*(ω+2*ω0)*t+1j*ϕ) +Ω113r*Ω313r*np.exp(+2j*ω0*t) )/(-4*self.ΔF)
-        
-#         def H22_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω212b**2 + Ω212b*Ω212r*np.exp(-1j*ω*t+1j*ϕ) + Ω212b*Ω212r*np.exp(1j*ω*t-1j*ϕ) +Ω212r**2 +Ω213b**2 + Ω213b*Ω213r*np.exp(-1j*ω*t+1j*ϕ) + Ω213b*Ω213r*np.exp(1j*ω*t-1j*ϕ) + Ω213r**2 +Ω214b**2 + Ω214b*Ω214r*np.exp(-1j*ω*t+1j*ϕ) + Ω214b*Ω214r*np.exp(1j*ω*t-1j*ϕ) +Ω214r**2)/(-4*self.ΔF)
-#         def H23_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω213b*Ω313b*np.exp(-1j*ω0*t) + Ω213r*Ω313b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) + Ω213b*Ω313r*np.exp(-1j*(ω+ω0)*t+1j*ϕ) + Ω213r*Ω313r*np.exp(-1j*(ω0)*t) +Ω214b*Ω314b*np.exp(-1j*ω0*t) + Ω214r*Ω314b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) + Ω214b*Ω314r*np.exp(-1j*(ω+ω0)*t+1j*ϕ) + Ω214r*Ω314r*np.exp(-1j*(ω0)*t))/(-4*self.ΔF)
-#         def H23d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω213b*Ω313b*np.exp(+1j*ω0*t) + Ω213r*Ω313b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) + Ω213b*Ω313r*np.exp(+1j*(ω+ω0)*t-1j*ϕ) + Ω213r*Ω313r*np.exp(+1j*(ω0)*t) +Ω214b*Ω314b*np.exp(+1j*ω0*t) + Ω214r*Ω314b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) + Ω214b*Ω314r*np.exp(+1j*(ω+ω0)*t-1j*ϕ) + Ω214r*Ω314r*np.exp(+1j*(ω0)*t))/(-4*self.ΔF)
-#         def H24_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω214b*Ω414b*np.exp(-2j*ω0*t) + Ω214r*Ω414b*np.exp(+1j*(ω-2*ω0)*t-1j*ϕ) + Ω214b*Ω414r*np.exp(-1j*(ω+2*ω0)*t+1j*ϕ)+ Ω214r*Ω414r*np.exp(-2j*ω0*t))/(-4*self.ΔF)
-#         def H24d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω214b*Ω414b*np.exp(+2j*ω0*t) + Ω214r*Ω414b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) + Ω214b*Ω414r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ)+ Ω214r*Ω414r*np.exp(+2j*ω0*t))/(-4*self.ΔF)
-        
-#         def H33_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω313b**2 +Ω313b*Ω313r*np.exp(-1j*ω*t+1j*ϕ) +Ω313b*Ω313r*np.exp(+1j*ω*t-1j*ϕ) +Ω313r**2 +Ω314b**2 +Ω314b*Ω314r*np.exp(+1j*ω*t-1j*ϕ) +Ω314b*Ω314r*np.exp(-1j*ω*t+1j*ϕ) +Ω314r**2 +Ω315b**2 +Ω315b*Ω315r*np.exp(-1j*ω*t+1j*ϕ) +Ω315b*Ω315r*np.exp(+1j*ω*t-1j*ϕ) +Ω315r**2)/(-4*self.ΔF)
-#         def H34_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω314b*Ω414b*np.exp(-1j*ω0*t) +Ω314r*Ω414b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) +Ω314b*Ω414r*np.exp(-1j*(ω+ω0)*t+1j*ϕ) +Ω314r*Ω414r*np.exp(-1j*(ω0)*t) +Ω315b*Ω415b*np.exp(-1j*ω0*t) +Ω315r*Ω415b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) +Ω315b*Ω415r*np.exp(-1j*(ω+ω0)*t+1j*ϕ) +Ω315r*Ω415r*np.exp(-1j*(ω0)*t))/(-4*self.ΔF)
-#         def H34d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω314b*Ω414b*np.exp(+1j*ω0*t) +Ω314r*Ω414b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) +Ω314b*Ω414r*np.exp(+1j*(ω+ω0)*t-1j*ϕ) +Ω314r*Ω414r*np.exp(+1j*(ω0)*t) +Ω315b*Ω415b*np.exp(+1j*ω0*t) +Ω315r*Ω415b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) +Ω315b*Ω415r*np.exp(+1j*(ω+ω0)*t-1j*ϕ) +Ω315r*Ω415r*np.exp(+1j*(ω0)*t))/(-4*self.ΔF)
-#         def H35_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω315b*Ω515b*np.exp(-2j*ω0*t) +Ω315r*Ω515b*np.exp(+1j*(ω-2*ω0)*t-1j*ϕ) +Ω315b*Ω515r*np.exp(-1j*(ω+2*ω0)*t+1j*ϕ)  +Ω315r*Ω515r*np.exp(-2j*ω0*t))/(-4*self.ΔF)
-#         def H35d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω315b*Ω515b*np.exp(+2j*ω0*t) +Ω315r*Ω515b*np.exp(-1j*(ω-2*ω0)*t+1j*ϕ) +Ω315b*Ω515r*np.exp(+1j*(ω+2*ω0)*t-1j*ϕ)  +Ω315r*Ω515r*np.exp(+2j*ω0*t))/(-4*self.ΔF)
-        
-#         def H44_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω414b**2 +Ω414b*Ω414r*np.exp(-1j*ω*t+1j*ϕ) +Ω414b*Ω414r*np.exp(+1j*ω*t-1j*ϕ)+Ω414r**2 +Ω415b**2 +Ω415b*Ω415r*np.exp(+1j*ω*t-1j*ϕ) +Ω415b*Ω415r*np.exp(-1j*ω*t+1j*ϕ) + Ω415r**2)/(-4*self.ΔF)\
-#                    -(Ω416b**2 + Ω416r**2)/(-4*self.ΔF) 
-#         def H45_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω415b*Ω515b*np.exp(-1j*ω0*t) + Ω415r*Ω515b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) +Ω415r*Ω515r*np.exp(-1j*(ω0)*t) + Ω415b*Ω515r*np.exp(-1j*(ω+ω0)*t+1j*ϕ))/(-4*self.ΔF)\
-#                    -(Ω416b*Ω516b*np.exp(-1j*ω0*t) + Ω416r*Ω516b*np.exp(+1j*(ω-ω0)*t-1j*ϕ) +Ω416r*Ω516r*np.exp(-1j*(ω0)*t) + Ω416b*Ω516r*np.exp(-1j*(ω+ω0)*t+1j*ϕ))/(-4*self.ΔF)
-#         def H45d_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω415b*Ω515b*np.exp(+1j*ω0*t) + Ω415r*Ω515b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) +Ω415r*Ω515r*np.exp(+1j*(ω0)*t) + Ω415b*Ω515r*np.exp(+1j*(ω+ω0)*t-1j*ϕ))/(-4*self.ΔF)\
-#                    -(Ω416b*Ω516b*np.exp(+1j*ω0*t) + Ω416r*Ω516b*np.exp(-1j*(ω-ω0)*t+1j*ϕ) +Ω416r*Ω516r*np.exp(+1j*(ω0)*t) + Ω416b*Ω516r*np.exp(+1j*(ω+ω0)*t-1j*ϕ))/(-4*self.ΔF)
-#         def H55_tf(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω515b**2 + Ω515b*Ω515r*np.exp(-1j*ω*t+1j*ϕ) + Ω515b*Ω515r*np.exp(+1j*ω*t-1j*ϕ) +Ω515r**2)/(-4*self.ΔF) \
-#                    -(Ω516b**2 + Ω516r**2 + Ω516r*Ω516b*(np.exp(-1j*ω*t) + np.exp(1j*ω*t)) + Ω517b**2 + Ω517r**2 + Ω517r*Ω517b*(np.exp(-1j*ω*t) + np.exp(1j*ω*t)))/(-4*self.ΔF)
-        
-#         #  counter rotating terms
-#         ϕ = -ϕ    
-#         def H00_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω06bc**2 + Ω06bc*Ω06rc*np.exp(1j*ω*t + 1j*ϕ)+ Ω06bc*Ω06rc*np.exp(-1j*ω*t - 1j*ϕ) + Ω06rc**2)/(-4*self.Δc)
-#         def H01_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω06bc*Ω16bc*np.exp(-1j*ω0*t) + Ω06rc*Ω16bc*np.exp(+1j*(-ω-ω0)*t -1j*ϕ) + Ω06bc*Ω16rc*np.exp(-1j*(-ω+ω0)*t +1j*ϕ) + Ω06rc*Ω16rc*np.exp(-1j*(ω0)*t))/(-4*self.Δc)
-#         def H01d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω06bc*Ω16bc*np.exp(+1j*ω0*t) + Ω06rc*Ω16bc*np.exp(-1j*(-ω-ω0)*t +1j*ϕ) + Ω06bc*Ω16rc*np.exp(+1j*(-ω+ω0)*t -1j*ϕ) + Ω06rc*Ω16rc*np.exp(+1j*(ω0)*t) )/(-4*self.Δc)
-#         def H02_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω06bc*Ω26bc*np.exp(-2j*ω0*t) + Ω06rc*Ω26bc*np.exp(+1j*(-ω-2*ω0)*t -1j*ϕ) + Ω06bc*Ω26rc*np.exp(-1j*(-ω+2*ω0)*t +1j*ϕ) + Ω06rc*Ω26rc*np.exp(-2j*ω0*t))/(-4*self.Δc)
-#         def H02d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω06bc*Ω26bc*np.exp(+2j*ω0*t) + Ω06rc*Ω26bc*np.exp(-1j*(-ω-2*ω0)*t +1j*ϕ) + Ω06bc*Ω26rc*np.exp(+1j*(-ω+2*ω0)*t -1j*ϕ) + Ω06rc*Ω26rc*np.exp(+2j*ω0*t))/(-4*self.Δc)
 
-#         def H11_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω16bc**2 + Ω16rc**2 + Ω17bc**2 + Ω17bc*Ω17rc*np.exp(+1j*ω*t +1j*ϕ)+ Ω17bc*Ω17rc*np.exp(-1j*ω*t -1j*ϕ) + Ω17rc**2 + Ω16bc*Ω16rc*np.exp(1j*ω*t +1j*ϕ)+ Ω16bc*Ω16rc*np.exp(-1j*ω*t -1j*ϕ))/(-4*self.Δc)
-#         def H12_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω16bc*Ω26bc*np.exp(-1j*ω0*t) + Ω16rc*Ω26bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ)+ Ω16bc*Ω26rc*np.exp(-1j*(-ω+ω0)*t +1j*ϕ) + Ω16rc*Ω26rc*np.exp(-1j*(ω0)*t) + Ω27bc*Ω17bc*np.exp(-1j*ω0*t) + Ω17rc*Ω27bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ) + Ω17bc*Ω27rc*np.exp(-1j*(-ω+ω0)*t+1j*ϕ) + Ω17rc*Ω27rc*np.exp(-1j*(ω0)*t))/(-4*self.Δc)
-#         def H12d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω16bc*Ω26bc*np.exp(+1j*ω0*t) + Ω16rc*Ω26bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ)+ Ω16bc*Ω26rc*np.exp(+1j*(-ω+ω0)*t -1j*ϕ) + Ω16rc*Ω26rc*np.exp(+1j*(ω0)*t) + Ω27bc*Ω17bc*np.exp(+1j*ω0*t) + Ω17rc*Ω27bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) + Ω17bc*Ω27rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ) + Ω17rc*Ω27rc*np.exp(+1j*(ω0)*t))/(-4*self.Δc)
-#         def H13_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω17bc*Ω37bc*np.exp(-2j*ω0*t) +Ω17rc*Ω37bc*np.exp(+1j*(-ω-2*ω0)*t+1j*ϕ) +Ω17bc*Ω37rc*np.exp(-1j*(-ω+2*ω0)*t-1j*ϕ) +Ω17rc*Ω37rc*np.exp(-2j*ω0*t))/(-4*self.Δc)
-#         def H13d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω17bc*Ω37bc*np.exp(+2j*ω0*t) +Ω17rc*Ω37bc*np.exp(-1j*(-ω-2*ω0)*t-1j*ϕ) +Ω17bc*Ω37rc*np.exp(+1j*(-ω+2*ω0)*t+1j*ϕ) +Ω17rc*Ω37rc*np.exp(+2j*ω0*t) )/(-4*self.Δc)
-
-#         def H22_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω26bc**2 + Ω26bc*Ω26rc*np.exp(1j*ω*t+1j*ϕ) + Ω26bc*Ω26rc*np.exp(-1j*ω*t-1j*ϕ) +Ω26rc**2 +Ω27bc**2 + Ω27bc*Ω27rc*np.exp(1j*ω*t+1j*ϕ) + Ω27bc*Ω27rc*np.exp(-1j*ω*t-1j*ϕ) + Ω27rc**2 +Ω28bc**2 + Ω28bc*Ω28rc*np.exp(1j*ω*t+1j*ϕ) + Ω28bc*Ω28rc*np.exp(-1j*ω*t-1j*ϕ) +Ω28rc**2)/(-4*self.Δc)
-#         def H23_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω27bc*Ω37bc*np.exp(-1j*ω0*t) + Ω27rc*Ω37bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ) + Ω27bc*Ω37rc*np.exp(-1j*(-ω+ω0)*t+1j*ϕ) + Ω27rc*Ω37rc*np.exp(-1j*(ω0)*t) +Ω28bc*Ω38bc*np.exp(-1j*ω0*t) + Ω28rc*Ω38bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ) + Ω28bc*Ω38rc*np.exp(-1j*(-ω+ω0)*t+1j*ϕ) + Ω28rc*Ω38rc*np.exp(-1j*(ω0)*t))/(-4*self.Δc)
-#         def H23d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω27bc*Ω37bc*np.exp(+1j*ω0*t) + Ω27rc*Ω37bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) + Ω27bc*Ω37rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ) + Ω27rc*Ω37rc*np.exp(+1j*(ω0)*t) +Ω28bc*Ω38bc*np.exp(+1j*ω0*t) + Ω28rc*Ω38bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) + Ω28bc*Ω38rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ) + Ω28rc*Ω38rc*np.exp(+1j*(ω0)*t))/(-4*self.Δc)
-#         def H24_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω28bc*Ω48bc*np.exp(-2j*ω0*t) + Ω28rc*Ω48bc*np.exp(+1j*(-ω-2*ω0)*t-1j*ϕ) + Ω28bc*Ω48rc*np.exp(-1j*(-ω+2*ω0)*t+1j*ϕ)+ Ω28rc*Ω48rc*np.exp(-2j*ω0*t))/(-4*self.Δc)
-#         def H24d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω28bc*Ω48bc*np.exp(+2j*ω0*t) + Ω28rc*Ω48bc*np.exp(-1j*(-ω-2*ω0)*t+1j*ϕ) + Ω28bc*Ω48rc*np.exp(+1j*(-ω+2*ω0)*t-1j*ϕ)+ Ω28rc*Ω48rc*np.exp(+2j*ω0*t))/(-4*self.Δc)
-
-#         def H33_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω37bc**2 +Ω37bc*Ω37rc*np.exp(1j*ω*t+1j*ϕ) +Ω37bc*Ω37rc*np.exp(-1j*ω*t-1j*ϕ) +Ω37rc**2 +Ω38bc**2 +Ω38bc*Ω38rc*np.exp(-1j*ω*t-1j*ϕ) +Ω38bc*Ω38rc*np.exp(1j*ω*t+1j*ϕ) +Ω38rc**2 +Ω39bc**2 +Ω39bc*Ω39rc*np.exp(1j*ω*t+1j*ϕ) +Ω39bc*Ω39rc*np.exp(-1j*ω*t-1j*ϕ) +Ω39rc**2)/(-4*self.Δc)
-#         def H34_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω38bc*Ω48bc*np.exp(-1j*ω0*t) +Ω38rc*Ω48bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ) +Ω38bc*Ω48rc*np.exp(-1j*(-ω+ω0)*t+1j*ϕ) +Ω38rc*Ω48rc*np.exp(-1j*(ω0)*t) +Ω39bc*Ω49bc*np.exp(-1j*ω0*t) +Ω39rc*Ω49bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ) +Ω39bc*Ω49rc*np.exp(-1j*(-ω+ω0)*t+1j*ϕ) +Ω39rc*Ω49rc*np.exp(-1j*(ω0)*t))/(-4*self.Δc)
-#         def H34d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω38bc*Ω48bc*np.exp(+1j*ω0*t) +Ω38rc*Ω48bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) +Ω38bc*Ω48rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ) +Ω38rc*Ω48rc*np.exp(+1j*(ω0)*t) +Ω39bc*Ω49bc*np.exp(+1j*ω0*t) +Ω39rc*Ω49bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) +Ω39bc*Ω49rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ) +Ω39rc*Ω49rc*np.exp(+1j*(ω0)*t))/(-4*self.Δc)
-#         def H35_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω39bc*Ω59bc*np.exp(-2j*ω0*t) +Ω39rc*Ω59bc*np.exp(+1j*(-ω-2*ω0)*t-1j*ϕ) +Ω39bc*Ω59rc*np.exp(-1j*(-ω+2*ω0)*t+1j*ϕ)  +Ω39rc*Ω59rc*np.exp(-2j*ω0*t))/(-4*self.Δc)
-#         def H35d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω39bc*Ω59bc*np.exp(+2j*ω0*t) +Ω39rc*Ω59bc*np.exp(-1j*(-ω-2*ω0)*t+1j*ϕ) +Ω39bc*Ω59rc*np.exp(+1j*(-ω+2*ω0)*t-1j*ϕ)  +Ω39rc*Ω59rc*np.exp(+2j*ω0*t))/(-4*self.Δc)
-
-#         def H44_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω48bc**2 +Ω48bc*Ω48rc*np.exp(1j*ω*t+1j*ϕ) +Ω48bc*Ω48rc*np.exp(-1j*ω*t-1j*ϕ)+Ω48rc**2 +Ω49bc**2 +Ω49bc*Ω49rc*np.exp(-1j*ω*t-1j*ϕ) +Ω49bc*Ω49rc*np.exp(+1j*ω*t+1j*ϕ) + Ω49rc**2)/(-4*self.Δc)
-#         def H45_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω49bc*Ω59bc*np.exp(-1j*ω0*t) + Ω49rc*Ω59bc*np.exp(+1j*(-ω-ω0)*t-1j*ϕ) +Ω49rc*Ω59rc*np.exp(-1j*(ω0)*t) + Ω49bc*Ω59rc*np.exp(-1j*(-ω+ω0)*t+1j*ϕ))/(-4*self.Δc)
-#         def H45d_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω49bc*Ω59bc*np.exp(+1j*ω0*t) + Ω49rc*Ω59bc*np.exp(-1j*(-ω-ω0)*t+1j*ϕ) +Ω49rc*Ω59rc*np.exp(+1j*(ω0)*t) + Ω49bc*Ω59rc*np.exp(+1j*(-ω+ω0)*t-1j*ϕ))/(-4*self.Δc)
-        
-#         def H55_tc(t,args):
-#             ω = args['ω']
-#             ω0 = args['ω0']
-#             return -(Ω59bc**2 + Ω59bc*Ω59rc*np.exp(1j*ω*t+1j*ϕ) + Ω59bc*Ω59rc*np.exp(-1j*ω*t-1j*ϕ) +Ω59rc**2)/(-4*self.Δc) 
-
-        
+        # matrices to be multiplied by time dependant functions above to construct hamiltonian
         H00 = basis(6,0)*basis(6,0).dag()
         H01 = basis(6,1)*basis(6,0).dag()
         H02 = basis(6,2)*basis(6,0).dag()
         H03 = basis(6,3)*basis(6,0).dag()
         H04 = basis(6,4)*basis(6,0).dag()
         H05 = basis(6,5)*basis(6,0).dag()
-        
         H11 = basis(6,1)*basis(6,1).dag()
         H12 = basis(6,2)*basis(6,1).dag()
         H13 = basis(6,3)*basis(6,1).dag()
         H14 = basis(6,4)*basis(6,1).dag()
         H15 = basis(6,5)*basis(6,1).dag()
-        
         H22 = basis(6,2)*basis(6,2).dag()
         H23 = basis(6,3)*basis(6,2).dag()
         H24 = basis(6,4)*basis(6,2).dag()
         H25 = basis(6,5)*basis(6,2).dag()
-        
         H33 = basis(6,3)*basis(6,3).dag()
         H34 = basis(6,4)*basis(6,3).dag()
         H35 = basis(6,5)*basis(6,3).dag()
-        
         H44 = basis(6,4)*basis(6,4).dag()
         H45 = basis(6,5)*basis(6,4).dag()
-        
         H55 = basis(6,5)*basis(6,5).dag()
         
+        # full constructed hamiltonian, not including counter rotating terms
         self.H = [[H00,H00_t],[H01,H01_t],[H01.dag(),H01d_t],[H02,H02_t],[H02.dag(),H02d_t],
                   [H11,H11_t],[H12,H12_t],[H12.dag(),H12d_t],[H13,H13_t],[H13.dag(),H13d_t],
                   [H22,H22_t],[H23,H23_t],[H23.dag(),H23d_t],[H24,H24_t],[H24.dag(),H24d_t],
@@ -999,7 +765,6 @@ class sim:
                       [H44,H44_tc],[H45,H45_tc],[H45.dag(),H45d_tc],
                       [H55,H55_tc]]
             
-         
         self.ψ = sesolve(self.H,self.ψ, t, args = args, options=Options(nsteps=1e9)).states
 
         return    
