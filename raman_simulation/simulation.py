@@ -6,11 +6,12 @@ from tqdm.notebook import tqdm
 import sympy as sp
 from scipy.signal import find_peaks
 import useful_funcs
+import matplotlib.pyplot as plt
 
 class sim:
     def __init__(self,
                  transition = '+5/2<->-1/2',
-                 Pr = 0.18,   # power in Rpi
+                 Pr = 0.195,   # power in Rpi
                  w0r = 30e-6,   # Rpi waist
                  r_sp = 0,   # fraction of rpi power in sigma + 
                  r_pi = 0,   # fraction pf rpi power in pi
@@ -877,7 +878,7 @@ class sim:
     #   - drives the transtion resonantly out to 4x the pi time to fit to numerical rabi frequency
     def power_scaling(self, Pb_bank, getf = False):
         self.m = len(Pb_bank)
-        self.analytics(Pb_bank, getf = getf)
+        self.analytics(Pb_bank)
         
         self.w_num_bank = np.array(())
         self.δw_num_bank = np.array(())
@@ -903,56 +904,55 @@ class sim:
                 self.Pb = Pb_bank[i]
 
                 rng = (1.5*self.Pb**(2) )*2*np.pi*1e6
-                rng = (2**5)*self.Ω4[i]/6
+                rng = (2**5)*self.Ω_pred[i]/6
                 self.nres = 15
                 
                 if self.transition == '+5/2<->-3/2':
-                    rng = (2**5)*self.Ω4[i]/15
+                    rng = (2**5)*self.Ω_pred[i]/15
                     self.nres = 40
                 if self.ls_854 != 0:
                     self.nres = 40
-                    rng = (2**5)*self.Ω4[i]/5
+                    rng = (2**5)*self.pred[i]/5
                     
                 if self.transition == '+5/2<->-1/2':
-                    self.spectroscopy(self.wr[i] - rng, self.wr[i] + rng,.8*np.pi/self.Ω4[i])
+                    self.spectroscopy(self.ω_pred[i] - rng, self.ω_pred[i] + rng,.8*np.pi/self.Ω_pred[i])
                 if self.transition == '+5/2<->-3/2':
-                    self.spectroscopy(self.wr[i] - rng/2, self.wr[i] + rng*4,.8*np.pi/self.Ω4[i])
+                    self.spectroscopy(self.ω_pred[i] - rng/2, self.ω_pred[i] + rng*4,.8*np.pi/self.Ω_pred[i])
                     
                 self.ω = self.w_num
                 self.w_num_bank = np.append(self.w_num_bank, self.w_num)
                 self.δw_num_bank = np.append(self.δw_num_bank, self.err[1])
-                self.t = np.linspace(0, np.abs(4*np.pi/self.Ω4[i]), 1000)
+                self.t = np.linspace(0, np.abs(4*np.pi/self.Ω_pred[i]), 1000)
                 if self.transition == '+5/2<->-3/2':
-                    self.t = np.linspace(0, np.abs(12*np.pi/self.Ω4[i]), 1000)
+                    self.t = np.linspace(0, np.abs(12*np.pi/self.Ω_pred[i]), 1000)
                     
                 
                 self.simulate(self.t)
                 self.get_populations()
                 
-                p0 = [(1.2*np.abs(np.pi/self.Ω4[i])), 0,1]
+                p0 = [(np.abs(np.pi/self.Ω_pred[i])), 0,1]
                 if self.transition == '+5/2<->-3/2':
-                    p0 = [-3.3*np.pi/self.Ω4[i], 0,1]
+                    # p0 = [-3.3*np.pi/self.Ω_pred[i], 0,1]
                     peaks, _ = find_peaks(self.m32,height=.95)
-                    p0 = [self.t[peaks[0]], 0,1]
+                    # p0 = [self.t[peaks[0]], 0,1]
                     #p0 = [-np.pi/self.Ω4[i], 0,1]
                     
                 if self.ls_854 != 0:
-                    p0 = [-3.3*np.pi/self.Ω4[i], 0,1]
+                    # p0 = [-3.3*np.pi/self.Ω_pred[i], 0,1]
                     peaks, _ = find_peaks(1-self.p52,height=.8)
-                    p0 = [self.t[peaks[0]], 0,1]
+                    # p0 = [self.t[peaks[0]], 0,1]
                     
                 bnds = [(10e-9,-.1,.6),(100000e-6,.1,1)]
 
                 
 
-                p,fit,error = exp.fitSinFull(self.t,self.m12,p0,bnds)
+                p,fit,error = useful_funcs.fitSinFull(self.t,self.m12,p0,bnds)
                 
                 if self.transition == '+5/2<->-3/2':
-                    p,fit,error = exp.fitSinFull(self.t,self.m32,p0,bnds)
+                    p,fit,error = useful_funcs.fitSinFull(self.t,self.m32,p0,bnds)
 
                 if self.ls_854 != 0:
-                    p,fit,error = exp.fitSinFull(self.t,1 - self.p52,p0,bnds)
-                    
+                    p,fit,error = useful_funcs.fitSinFull(self.t,1 - self.p52,p0,bnds)
                     
                 self.p52_bank.append(self.p52)
                 self.p32_bank.append(self.p32)
@@ -964,16 +964,15 @@ class sim:
                 self.w_bank.append(self.ws)
                 self.y_bank.append(self.y)
                 self.res_fits.append(self.fit_res)
-
                 self.flop_fits.append(fit)
-                self.Ω4_num_bank = np.append(self.Ω4_num_bank, p[0])
-                self.δΩ4_num_bank = np.append(self.δΩ4_num_bank, error[0])
+                self.Ω4_num_bank = np.append(self.Ω4_num_bank, np.pi/p[0])
+                self.δΩ4_num_bank = np.append(self.δΩ4_num_bank, np.pi*error[0]/(p[0]**2))
                 pbar_pwr.update(1)
             
         return                      
     
     # get analytics for higher order rabi frequencies and higher order stark shifts
-    def analytics(self, Pb_bank, sim_resonance = False):
+    def analytics(self, Pb_bank, sim_resonance = None):
         # sim resonance is optional array of raman beam detuning values to include into the analytics at each power set point
         
         # arrays of each stark shift at each value of Pb_bank
@@ -1013,337 +1012,221 @@ class sim:
         self.Ω03_4 = np.array(())
         self.Ω03_6 = np.array(())
         self.Ω04_6 = np.array(())
-
-        self.wr = np.array(())
+        
+        self.Ω_pred = np.array(())
+        self.ω_pred = np.array(())
         
         for Pb in Pb_bank:
             self.Pb = Pb   # update self.Pb out of Pb_bank array
                       
-            if sim_resonance: 
+            # beam detuning is used in higher order (O>2) stark shift calculations. 
+            # can plug in here what beam detuning is based on numerics or experiment
+            # predicting the beam detuning just from analytics requires an iterative approach
+            # here, we just use second order stark shifts for simplification later on
+            if sim_resonance is not None: 
                 ind = np.where(Pb_bank == Pb)[0][0]
-                self.ω = self.w_fit_bank[ind]
+                self.ω = sim_resonance[ind]
+                print(self.ω/(2*np.pi*1e6))
                 
-                if self.transition == '+5/2<->-3/2':
-                    self.ω = self.res_6[ind]*2*np.pi
-
-            # add in second order stark shifts due to F states by hand. 
-            # F state single beam rabi frequencies are all set to zero if self.F_states = False in get_rabi_frequencies()
-                      
-            δ02 = np.sum(self.f02(*self.nums)) +(self.Ω010b**2 + self.Ω010r**2 + self.Ω011b**2 + self.Ω011r**2 + self.Ω011b**2 + self.Ω011r**2)/(4*self.ΔF)
-            δ04 = np.sum(self.f04(*self.nums)) 
-            δ06 = np.sum(self.f06(*self.nums))
-            δ08 = np.sum(self.f08(*self.nums))
-
-            δ12 = np.sum(self.f12(*self.nums)) +(self.Ω111b**2 + self.Ω111r**2 + self.Ω112b**2 + self.Ω112r**2 + self.Ω113b**2 + self.Ω113r**2)/(4*self.ΔF)
-            δ14 = np.sum(self.f14(*self.nums))
-            δ16 = np.sum(self.f16(*self.nums))
-            δ18 = np.sum(self.f18(*self.nums))
-
-            δ22 = np.sum(self.f22(*self.nums)) +(self.Ω212b**2 + self.Ω212r**2 + self.Ω213b**2 + self.Ω213r**2 + self.Ω214b**2 + self.Ω214r**2)/(4*self.ΔF)
-            δ24 = np.sum(self.f24(*self.nums))
-            δ26 = np.sum(self.f26(*self.nums))
-            δ28 = np.sum(self.f28(*self.nums))
-
-            δ32 = np.sum(self.f32(*self.nums)) +(self.Ω313b**2 + self.Ω313r**2 + self.Ω314b**2 + self.Ω314r**2 + self.Ω315b**2 + self.Ω315r**2)/(4*self.ΔF)
-            δ34 = np.sum(self.f34(*self.nums))
-            δ36 = np.sum(self.f36(*self.nums))
-            δ38 = np.sum(self.f38(*self.nums))
-
-            δ42 = np.sum(self.f42(*self.nums)) +(self.Ω414b**2 + self.Ω414r**2 + self.Ω415b**2 + self.Ω415r**2 + self.Ω416b**2 + self.Ω416r**2)/(4*self.ΔF)
-            δ44 = np.sum(self.f44(*self.nums))
-            δ46 = np.sum(self.f46(*self.nums))
-            δ48 = np.sum(self.f48(*self.nums))
-
-            δ52 = np.sum(self.f52(*self.nums)) +(self.Ω515b**2 + self.Ω515r**2 + self.Ω516b**2 + self.Ω516r**2 + self.Ω517b**2 + self.Ω517r**2)/(4*self.ΔF)
-            δ54 = np.sum(self.f54(*self.nums))
-            δ56 = np.sum(self.f56(*self.nums))
-            δ58 = np.sum(self.f58(*self.nums))
-            
-            
-            δ0 = δ02 + δ04 + δ06 + δ08
-            δ1 = δ12 + δ14 + δ16 + δ18 
-            δ2 = δ22 + δ24 + δ26 + δ28
-            δ3 = δ32 + δ34 + δ36 + δ38
-            δ4 = δ42 + δ44 + δ46 + δ48
-            δ5 = δ52 + δ54 + δ56 + δ58
-            
-            # zeroth order
-            if self.ls_order == 0:
-                w01 = self.ω0
-                w12 = self.ω0
-                w23 = self.ω0
-                w34 = self.ω0
-                w45 = self.ω0
-
-            # second order
-            if self.ls_order == 2:
-                w01 = self.ω0 + δ02 - δ12
-                w12 = self.ω0 + δ12 - δ22
-                w23 = self.ω0 + δ22 - δ32
-                w34 = self.ω0 + δ32 - δ42
-                w45 = self.ω0 + δ42 - δ52
-
-            # fourth order
-            if self.ls_order == 4:
-
-                w01 = self.ω0 + δ02 + δ04 - δ12 - δ14
-                w12 = self.ω0 + δ12 + δ14 - δ22 - δ24
-                w23 = self.ω0 + δ22 + δ24 - δ32 - δ34
-                w34 = self.ω0 + δ32 + δ34 - δ42 - δ44
-                w45 = self.ω0 + δ42 + δ44 - δ52 - δ54
-
-            # sixth order
-            if self.ls_order == 6:
-                w01 = self.ω0 + δ02 + δ04 + δ06 - δ12 - δ14 - δ16
-                w12 = self.ω0 + δ12 + δ14 + δ16 - δ22 - δ24 - δ26
-                w23 = self.ω0 + δ22 + δ24 + δ26 - δ32 - δ34 - δ36
-                w34 = self.ω0 + δ32 + δ34 + δ36 - δ42 - δ44 - δ46
-                w45 = self.ω0 + δ42 + δ44 + δ46 - δ52 - δ54 - δ56
-
-            # eighth order
-            if self.ls_order == 8:
-                w01 = self.ω0 + δ02 + δ04 + δ06 + δ08 - δ12 - δ14 - δ16 - δ18
-                w12 = self.ω0 + δ12 + δ14 + δ16 + δ18 - δ22 - δ24 - δ26 - δ28
-                w23 = self.ω0 + δ22 + δ24 + δ26 + δ28 - δ32 - δ34 - δ36 - δ38
-                w34 = self.ω0 + δ32 + δ34 + δ36 + δ38 - δ42 - δ44 - δ46 - δ48
-                w45 = self.ω0 + δ42 + δ44 + δ46 + δ48 - δ52 - δ54 - δ56 - δ58
+            # at zeroth order, lightshift on state i δi is zero   
+            δ0 = 0   
+            δ1 = 0
+            δ2 = 0
+            δ3 = 0
+            δ4 = 0
+            δ5 = 0
+                   
+            if self.ls_order >= 2:
                 
+                # add in second order stark shifts due to F states by hand. 
+                # F state single beam rabi frequencies are all set to zero if self.F_states = False in get_rabi_frequencies()
+                δ02 = np.sum(self.f02(*self.nums)) +(self.Ω010b**2 + self.Ω010r**2 + self.Ω011b**2 + self.Ω011r**2 + self.Ω011b**2 + self.Ω011r**2)/(4*self.ΔF)
+                δ12 = np.sum(self.f12(*self.nums)) +(self.Ω111b**2 + self.Ω111r**2 + self.Ω112b**2 + self.Ω112r**2 + self.Ω113b**2 + self.Ω113r**2)/(4*self.ΔF)
+                δ22 = np.sum(self.f22(*self.nums)) +(self.Ω212b**2 + self.Ω212r**2 + self.Ω213b**2 + self.Ω213r**2 + self.Ω214b**2 + self.Ω214r**2)/(4*self.ΔF)
+                δ32 = np.sum(self.f32(*self.nums)) +(self.Ω313b**2 + self.Ω313r**2 + self.Ω314b**2 + self.Ω314r**2 + self.Ω315b**2 + self.Ω315r**2)/(4*self.ΔF)
+                δ42 = np.sum(self.f42(*self.nums)) +(self.Ω414b**2 + self.Ω414r**2 + self.Ω415b**2 + self.Ω415r**2 + self.Ω416b**2 + self.Ω416r**2)/(4*self.ΔF)
+                δ52 = np.sum(self.f52(*self.nums)) +(self.Ω515b**2 + self.Ω515r**2 + self.Ω516b**2 + self.Ω516r**2 + self.Ω517b**2 + self.Ω517r**2)/(4*self.ΔF)
+
+                # update second order stark shifts on each qudit state arrays at each power set point
+                self.δ02_bank = np.append(self.δ02_bank, δ02) 
+                self.δ12_bank = np.append(self.δ12_bank, δ12) 
+                self.δ22_bank = np.append(self.δ22_bank, δ22) 
+                self.δ32_bank = np.append(self.δ32_bank, δ32) 
+                self.δ42_bank = np.append(self.δ42_bank, δ42) 
+                self.δ52_bank = np.append(self.δ52_bank, δ52) 
+                
+                # ls on state i δi is just due to second order shifts δi2
+                δ0 += δ02   
+                δ1 += δ12
+                δ2 += δ22
+                δ3 += δ32
+                δ4 += δ42
+                δ5 += δ52
+                
+                # bare unperturbed energies must be used for calculation of higher order stark shifts
+                self.ω01 = self.ω0
+                self.ω12 = self.ω0
+                self.ω23 = self.ω0
+                self.ω34 = self.ω0
+                self.ω45 = self.ω0
+                
+                self.get_rabi_frequencies()
+                
+                # if numerical beam detuning not provided, assume resonance according to second order stark shifts
+                # if simulation has been carried out with fixed beam detuning prior, will use that number here instead
+                if sim_resonance is None:
+                    if self.transition == '+5/2<->-1/2':
+                        self.ω = (3*self.ω0 + δ0 - δ3)/2
+                    if self.transition == '+5/2<->-3/2':
+                        self.ω = (4*self.ω0 + δ0 - δ4)/3
+
+                if self.ls_order >= 4:  # add in fourth order stark shifts δi4 on state i
+                    δ04 = np.sum(self.f04(*self.nums)) 
+                    δ14 = np.sum(self.f14(*self.nums))
+                    δ24 = np.sum(self.f24(*self.nums))
+                    δ34 = np.sum(self.f34(*self.nums))
+                    δ44 = np.sum(self.f44(*self.nums))
+                    δ54 = np.sum(self.f54(*self.nums))
+
+                    δ0 += δ04
+                    δ1 += δ14
+                    δ2 += δ24
+                    δ3 += δ34
+                    δ4 += δ44
+                    δ5 += δ54
+
+                    if self.ls_order >= 6:   # add in sixth order shifts
+                        δ06 = np.sum(self.f06(*self.nums))
+                        δ16 = np.sum(self.f16(*self.nums))
+                        δ26 = np.sum(self.f26(*self.nums))
+                        δ36 = np.sum(self.f36(*self.nums))
+                        δ46 = np.sum(self.f46(*self.nums))
+                        δ56 = np.sum(self.f56(*self.nums))
+                        
+                        # update sixth order stark shifts on each qudit state arrays at each power set point
+                        self.δ06_bank = np.append(self.δ06_bank, δ06) 
+                        self.δ16_bank = np.append(self.δ16_bank, δ16) 
+                        self.δ26_bank = np.append(self.δ26_bank, δ26) 
+                        self.δ36_bank = np.append(self.δ36_bank, δ36) 
+                        self.δ46_bank = np.append(self.δ46_bank, δ46) 
+                        self.δ56_bank = np.append(self.δ56_bank, δ56) 
+
+                        δ0 += δ06
+                        δ1 += δ16
+                        δ2 += δ26
+                        δ3 += δ36
+                        δ4 += δ46
+                        δ5 += δ56
+
+                        if self.ls_order >= 8:   # add in eighth order shifts
+                            δ08 = np.sum(self.f08(*self.nums))
+                            δ18 = np.sum(self.f18(*self.nums))
+                            δ28 = np.sum(self.f28(*self.nums))
+                            δ38 = np.sum(self.f38(*self.nums))
+                            δ48 = np.sum(self.f48(*self.nums))
+                            δ58 = np.sum(self.f58(*self.nums))
+                            
+                            # update eighth order stark shifts on each qudit state arrays at each power set point
+                            self.δ08_bank = np.append(self.δ08_bank, δ08) 
+                            self.δ18_bank = np.append(self.δ18_bank, δ18) 
+                            self.δ28_bank = np.append(self.δ28_bank, δ28) 
+                            self.δ38_bank = np.append(self.δ38_bank, δ38) 
+                            self.δ48_bank = np.append(self.δ48_bank, δ48) 
+                            self.δ58_bank = np.append(self.δ58_bank, δ58) 
+                        
+                            δ0 += δ08
+                            δ1 += δ18
+                            δ2 += δ28
+                            δ3 += δ38
+                            δ4 += δ48
+                            δ5 += δ58
+            
+            # state splittings including lightshifts
+            w01 = self.ω0 + δ0 - δ1
+            w12 = self.ω0 + δ1 - δ2
+            w23 = self.ω0 + δ2 - δ3
+            w34 = self.ω0 + δ3 - δ4
+            w45 = self.ω0 + δ4 - δ5
+                
+            # include ls from 854 if on. integer prefactors determined by clebsch-gordan coefficients
             self.ω01 = w01
             self.ω12 = w12 + 1*self.ls_854
             self.ω23 = w23 + 2*self.ls_854
             self.ω34 = w34 + 3*self.ls_854
             self.ω45 = w45 + 4*self.ls_854    
                 
+            # update numbers for each sympy variable
             self.get_rabi_frequencies()
 
-            Ω03_4 = np.sum(self.f03_4(*self.nums))
-            Ω03_6 = np.sum(self.f03_6(*self.nums))
-            Ω04_6 = np.sum(self.f04_6(*self.nums))
+            # rabi frequency analytics include stark shifts to intermediate state detunings
+            if self.transition == '+5/2<->-1/2':
+                Ω03_4 = np.sum(self.f03_4(*self.nums))
+                Ω03_6 = np.sum(self.f03_6(*self.nums))
+                self.Ω03_4 = np.append(self.Ω03_4, Ω03_4)
+                self.Ω03_6 = np.append(self.Ω03_6, Ω03_6)
+            if self.transition == '+5/2<->-3/2':    
+                Ω04_6 = np.sum(self.f04_6(*self.nums))
+                self.Ω04_6 = np.append(self.Ω04_6, Ω04_6)
+            if self.ls_854 != 0:
+                Ω01_2 = self.Ω06r*self.Ω16b/(2*self.Δ)
             
-            Ω03_4_cf = np.sum(self.f03_4_cf(*self.nums))
-            Ω03_6_cf = np.sum(self.f03_6_cf(*self.nums))
-            Ω04_6_cf = np.sum(self.f04_6_cf(*self.nums))
-            
-            
-            wr = 3*self.ω0/2 + δ0/2 - δ3/2
-            
-            if self.transition == '+5/2<->-3/2' and self.ls_order != 2:
-                wr = 4*self.ω0/3 + (δ02 + δ04)/3 - (δ42 + δ44)/3
-            if self.transition == '+5/2<->-3/2' and self.ls_order == 2:
-                wr = 4*self.ω0/3 + (δ02 + δ04)/3 - (δ42 + δ44)/3
-                
+            # calculate predicted resonance from analytics
+            if self.transition == '+5/2<->-1/2':
+                wr = (3*self.ω0 + δ0 - δ3)/2
+            if self.transition == '+5/2<->-3/2':
+                wr = (4*self.ω0 + δ0 - δ4)/3
             if self.ls_854 != 0:
                 wr = self.ω0 + δ0 - δ1
             
-            w01 = self.ω0 + δ0 - δ1
-            w12 = self.ω0 + δ1 - δ2
-            w23 = self.ω0 + δ2 - δ3
-            w34 = self.ω0 + δ3 - δ4
-            w45 = self.ω0 + δ4 - δ5
-            
-            if self.counter_rot == True:
-                Ω4 = Ω03_4_cf
-                Ω46 = Ω03_6_cf
-                if self.rabi_order == 6:
-                    Ω4 = Ω4 + Ω46
-                if self.transition == '+5/2<->-3/2':
-                    Ω4 = Ω04_6_cf
-            if self.counter_rot == False:
-                Ω4 = Ω03_4
-                Ω46 = Ω03_6
-                if self.rabi_order == 6:
-                    Ω4 = Ω4 + Ω46
-                if self.transition == '+5/2<->-3/2':
-                    Ω4 = Ω04_6_cf
-                
-            Ω4 = np.abs(Ω4)
-            
-            # Ω4 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b/((wr-w01)*8*self.Δ**2)\
-            #     +self.Ω06r*self.Ω16b*self.Ω17b*self.Ω37r/((wr-w01)*8*self.Δ*(-2*np.pi*658*1e12))\
-            #     -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ**2)\
-            #     -self.Ω06b*self.Ω26r*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ*(-2*np.pi*658*1e12))\
-            #     -self.Ω06r*self.Ω26b*self.Ω27b*self.Ω37r/((-wr+w01+w12)*8*self.Δ*(-2*np.pi*658*1e12))\
-            #     + self.Ω06b*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω38b/(32*(self.Δ**3)*(-wr+w01+w12)*w01)\
-            #     - self.Ω06r*self.Ω16b*self.Ω17b*self.Ω27b*self.Ω28r*self.Ω38b/(32*(self.Δ**3)*(-wr+w01+w12)*(wr-w01))\
-            #     + self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω38r/(32*(self.Δ**3)*(wr-w01)*w34)\
-            #     + self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28b*self.Ω38b/(32*(self.Δ**3)*(wr-w01)*w34)\
-            #     +self.Ω012r*self.Ω112b*self.Ω17r*self.Ω37b/((wr-w01)*8*self.Δ*self.ΔF) \
-            #     +self.Ω06r*self.Ω16b*self.Ω113r*self.Ω313b/((wr-w01)*8*self.Δ*self.ΔF) \
-            #     -self.Ω012r*self.Ω212b*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ*self.ΔF) \
-            #     -self.Ω06r*self.Ω26b*self.Ω214r*self.Ω314b/((-wr+w01+w12)*8*self.Δ*self.ΔF)
-            
-            # self.Ω4 = Ω06r*Ω16b*Ω17r*Ω37b/(8*(self.Δ**2)*δ1) \
-            #     - Ω06r*Ω26b*Ω28r*Ω38b/(8*(self.Δ**2)*δ2)\
-            #     + Ω06b*Ω16b*Ω17r*Ω27b*Ω28r*Ω38b/(32*(self.Δ**3)*δ2*ω01)\
-            #     - Ω06r*Ω16b*Ω17b*Ω27b*Ω28r*Ω38b/(32*(self.Δ**3)*δ2*δ1)\
-            #     + Ω06r*Ω16b*Ω17r*Ω27b*Ω28r*Ω38r/(32*(self.Δ**3)*δ1*ω34)\
-            #     + Ω06r*Ω16b*Ω17r*Ω27b*Ω28b*Ω38b/(32*(self.Δ**3)*δ1*ω34)
-            
-            
-            self.Ω06r_bank = np.append(self.Ω06r_bank, self.Ω06r)
-            self.Ω06b_bank = np.append(self.Ω06b_bank, self.Ω06b)
-
-            self.Ω16r_bank = np.append(self.Ω16r_bank, self.Ω16r)
-            self.Ω16b_bank = np.append(self.Ω16b_bank, self.Ω16b)
-            self.Ω17r_bank = np.append(self.Ω17r_bank, self.Ω17r)
-            self.Ω17b_bank = np.append(self.Ω17b_bank, self.Ω17b)
-
-            self.Ω26r_bank = np.append(self.Ω26r_bank, self.Ω26r)
-            self.Ω26b_bank = np.append(self.Ω26b_bank, self.Ω26b)
-            self.Ω27r_bank = np.append(self.Ω27r_bank, self.Ω27r)
-            self.Ω27b_bank = np.append(self.Ω27b_bank, self.Ω27b)
-            self.Ω28r_bank = np.append(self.Ω28r_bank, self.Ω28r)
-            self.Ω28b_bank = np.append(self.Ω28b_bank, self.Ω28b)
-
-            self.Ω37r_bank = np.append(self.Ω37r_bank, self.Ω37r)
-            self.Ω37b_bank = np.append(self.Ω37b_bank, self.Ω37b)
-            self.Ω38r_bank = np.append(self.Ω38r_bank, self.Ω38r)
-            self.Ω38b_bank = np.append(self.Ω38b_bank, self.Ω38b)
-            self.Ω39r_bank = np.append(self.Ω39r_bank, self.Ω39r)
-            self.Ω39b_bank = np.append(self.Ω39b_bank, self.Ω39b)
-
-            self.Ω48r_bank = np.append(self.Ω48r_bank, self.Ω48r)
-            self.Ω48b_bank = np.append(self.Ω48b_bank, self.Ω48b)
-            self.Ω49r_bank = np.append(self.Ω49r_bank, self.Ω49r)
-            self.Ω49b_bank = np.append(self.Ω49b_bank, self.Ω49b)
-
-            self.Ω59r_bank = np.append(self.Ω59r_bank, self.Ω59r)
-            self.Ω59b_bank = np.append(self.Ω59b_bank, self.Ω59b)
-        
-        
-            # self.Ω06r_bank = np.append(self.Ω06r_bank, self.Ω06r)
-            # self.Ω16b_bank = np.append(self.Ω16b_bank, self.Ω16b)
-            # self.Ω17r_bank = np.append(self.Ω17r_bank, self.Ω17r)
-            # self.Ω37b_bank = np.append(self.Ω37b_bank, self.Ω37b)
-            # self.Ω26b_bank = np.append(self.Ω26b_bank, self.Ω26b)
-            # self.Ω28r_bank = np.append(self.Ω28r_bank, self.Ω28r)
-            # self.Ω38b_bank = np.append(self.Ω38b_bank, self.Ω38b)
-            # self.Ω012r_bank = np.append(self.Ω012r_bank, self.Ω012r)
-            # self.Ω112b_bank = np.append(self.Ω112b_bank, self.Ω112b)
-            # self.Ω113r_bank = np.append(self.Ω113r_bank, self.Ω113r)
-            # self.Ω313b_bank = np.append(self.Ω313b_bank, self.Ω313b)
-            # self.Ω212b_bank = np.append(self.Ω212b_bank, self.Ω212b)
-            # self.Ω214r_bank = np.append(self.Ω214r_bank, self.Ω214r)
-            # self.Ω314b_bank = np.append(self.Ω314b_bank, self.Ω314b)
-            
-            self.wr_bank = np.append(self.wr_bank, wr)
-            self.w01_bank = np.append(self.w01_bank, w01)
-            self.w12_bank = np.append(self.w12_bank, w12)
-            self.w23_bank = np.append(self.w23_bank, w23)
-            self.w34_bank = np.append(self.w34_bank, w34)
-            self.w45_bank = np.append(self.w45_bank, w45)
-            #\
-                #     -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27r*self.Ω28r*self.Ω38b/((32*(self.Δ**3)*(wr-w01)*(-wr+w01+w12)))
-
-#             if self.transition == '+5/2<->-3/2':
-#                 #Ω4 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω48b/((32*(self.Δ**3)*(wr-w01)*(-wr+w23+w34))) -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b*self.Ω39r*self.Ω49b/((32*(self.Δ**3)*(wr-w01)*(wr-w34))) +self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b*self.Ω39r*self.Ω49b/((32*(self.Δ**3)*(-wr + w01 + w12)*(wr-w34))) +self.Ω06r*self.Ω26b*self.Ω28r*self.Ω28b*self.Ω28r*self.Ω48b/((32*(self.Δ**3)*(-wr + w01 + w12)*(-wr+w23+w34)))  
-                
-#                 t1 = -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(wr - w01)*(2*wr - w01 - w12))
-#                 t1F1 = -self.Ω012r*self.Ω112b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(2*wr - w01 - w12))
-#                 t1F2 = -self.Ω06r*self.Ω16b*self.Ω113r*self.Ω213b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(2*wr - w01 - w12))
-#                 t1F3 = -self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(2*wr - w01 - w12))
-                
-#                 t2 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b*self.Ω39r*self.Ω49b/(32*(self.Δ**3)*(wr - w01)*(-2*wr + w01 + w12 + w23))
-#                 t2F1 = self.Ω012r*self.Ω112b*self.Ω17r*self.Ω37b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(-2*wr + w01 + w12 + w23))
-#                 t2F2 = self.Ω06r*self.Ω16b*self.Ω113r*self.Ω313b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(-2*wr + w01 + w12 + w23))
-#                 t2F3 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b*self.Ω315r*self.Ω415b/(32*(self.Δ**2*self.ΔF)*(wr - w01)*(-2*wr + w01 + w12 + w23))
-                
-#                 t3 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b*self.Ω39r*self.Ω49b/(32*(self.Δ**3)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
-#                 t3F1 = -self.Ω012r*self.Ω212b*self.Ω28r*self.Ω38b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
-#                 t3F2 = -self.Ω06r*self.Ω26b*self.Ω214r*self.Ω314b*self.Ω39r*self.Ω49b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
-#                 t3F3 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b*self.Ω315r*self.Ω415b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23))
-
-#                 t4 = self.Ω06r*self.Ω26b*self.Ω28r*self.Ω28b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-#                 t4F1 = self.Ω012r*self.Ω212b*self.Ω28r*self.Ω28b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-#                 t4F2 = self.Ω06r*self.Ω26b*self.Ω214r*self.Ω214b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-#                 t4F3 = self.Ω06r*self.Ω26b*self.Ω28r*self.Ω28b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-                
-#                 t5 = self.Ω06r*self.Ω26b*self.Ω26r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-#                 t5F1 = self.Ω012r*self.Ω212b*self.Ω26r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-#                 t5F2 = self.Ω06r*self.Ω26b*self.Ω212r*self.Ω212b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-#                 t5F3 = self.Ω06r*self.Ω26b*self.Ω26r*self.Ω26b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(2*wr - w01 - w12))
-                
-                
-#                 t6 = -self.Ω06r*self.Ω06b*self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**3)*(wr)*(2*wr - w01 - w12))
-#                 t6F1 = -self.Ω012r*self.Ω012b*self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr)*(2*wr - w01 - w12))
-#                 t6F2 = -self.Ω06r*self.Ω06b*self.Ω012r*self.Ω212b*self.Ω28r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(wr)*(2*wr - w01 - w12))
-#                 t6F3 = -self.Ω06r*self.Ω06b*self.Ω06r*self.Ω26b*self.Ω214r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(wr)*(2*wr - w01 - w12))
-                
-#                 t7 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b*self.Ω48r*self.Ω48b/(32*(self.Δ**3)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
-#                 t7F1 = -self.Ω012r*self.Ω212b*self.Ω28r*self.Ω48b*self.Ω48r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
-#                 t7F2 = -self.Ω06r*self.Ω26b*self.Ω214r*self.Ω414b*self.Ω48r*self.Ω48b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
-#                 t7F3 = -self.Ω06r*self.Ω26b*self.Ω28r*self.Ω48b*self.Ω414r*self.Ω414b/(32*(self.Δ**2*self.ΔF)*(-wr + w01 + w12)*(-2*wr + w01 + w12 + w23 + w34))
-
-#                 Ω4 = t1 + t1F1 + t1F2 + t1F3 + t2 + t2F1 + t2F2 + t2F3 + t3 + t3F1 + t3F2 + t3F3 + t4 + t4F1 + t4F2 + t4F3 + t5 + t5F1 + t5F2 + t5F3 + t6 + t6F1 + t6F2 + t6F3 + t7 + t7F1 + t7F2 + t7F3 
-                
+            # calculate predicted rabi frequencies to guide simulation
+            if self.transition == '+5/2<->-1/2':
+                self.Ω_pred = np.append(self.Ω_pred, np.abs(Ω03_4))
+            if self.transition == '+5/2<->-3/2':
+                self.Ω_pred = np.append(self.Ω_pred, np.abs(Ω04_6))
             if self.ls_854 != 0:
-                Ω4 = self.Ω06r*self.Ω16b/(2*self.Δ)
-                
-#             Ω41 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω37b/((wr-w01)*8*self.Δ**2)
-#             Ω42 =-self.Ω06r*self.Ω26b*self.Ω28r*self.Ω38b/((-wr+w01+w12)*8*self.Δ**2)
-#             Ω61 = self.Ω06b*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28r*self.Ω38b/((32*(self.Δ**3)*(w01)*(-wr+w01+w12)))
-#             Ω62 =-self.Ω06r*self.Ω16b*self.Ω17b*self.Ω27b*self.Ω28r*self.Ω38b/((32*(self.Δ**3)*(wr - w01)*(-wr+w01+w12)))
-#             Ω63 = self.Ω06r*self.Ω16b*self.Ω17r*self.Ω27b*self.Ω28b*self.Ω38b/((32*(self.Δ**3)*(w34)*(wr-w01)))
-
-#             Ω4 = Ω41 + Ω42 + Ω61 + Ω62 + Ω63
-#             Ω4_no6 = Ω41 + Ω42
-
-            self.Ω4 = np.append(self.Ω4, Ω4)
-            #self.Ω4_no6 = np.append(self.Ω4_no6, Ω4_no6)
-            self.wr = np.append(self.wr, wr)
-
-            self.δ02_bank = np.append(self.δ02_bank, δ02) 
-            self.δ04_bank = np.append(self.δ04_bank, δ04)
-            self.δ06_bank = np.append(self.δ06_bank, δ06)
-            self.δ08_bank = np.append(self.δ08_bank, δ08)
-
-            self.δ12_bank = np.append(self.δ12_bank, δ12)
-            self.δ14_bank = np.append(self.δ14_bank, δ14)
-            self.δ16_bank = np.append(self.δ16_bank, δ16)
-            self.δ18_bank = np.append(self.δ18_bank, δ18)
-
-            self.δ22_bank = np.append(self.δ22_bank, δ22)
-            self.δ24_bank = np.append(self.δ24_bank, δ24)
-            self.δ26_bank = np.append(self.δ26_bank, δ26)
-            self.δ28_bank = np.append(self.δ28_bank, δ28)
-
-            self.δ32_bank = np.append(self.δ32_bank, δ32) 
-            self.δ34_bank = np.append(self.δ34_bank, δ34)
-            self.δ36_bank = np.append(self.δ36_bank, δ36)
-            self.δ38_bank = np.append(self.δ38_bank, δ38)
-
-            self.δ42_bank = np.append(self.δ42_bank, δ42) 
-            self.δ44_bank = np.append(self.δ44_bank, δ44)
-            self.δ46_bank = np.append(self.δ46_bank, δ46)
-            self.δ48_bank = np.append(self.δ48_bank, δ48)
-
-            self.δ52_bank = np.append(self.δ52_bank, δ52) 
-            self.δ54_bank = np.append(self.δ54_bank, δ54)
-            self.δ56_bank = np.append(self.δ56_bank, δ56)
-            self.δ58_bank = np.append(self.δ58_bank, δ58)
-            
-        self.δ0 = self.δ02_bank + self.δ04_bank + self.δ06_bank + self.δ08_bank
-        self.δ1 = self.δ12_bank + self.δ14_bank + self.δ16_bank + self.δ18_bank
-        self.δ2 = self.δ22_bank + self.δ24_bank + self.δ26_bank + self.δ28_bank
-        self.δ3 = self.δ32_bank + self.δ34_bank + self.δ36_bank + self.δ38_bank
-        self.δ4 = self.δ42_bank + self.δ44_bank + self.δ46_bank + self.δ48_bank
-        self.δ5 = self.δ52_bank + self.δ54_bank + self.δ56_bank + self.δ58_bank
-
+                self.Ω_pred = np.append(self.Ω_pred, np.abs(Ω01_2))
+        
+            # calculate predicted resonance to guide simulation
+            self.ω_pred = np.append(self.ω_pred, wr)
+    
         return
 
                       
     # reads in numpy arrays of higher order lightshifts and rabi frequencies. Reading in higher order terms takes a while, ideally do once per simulation instanciation
     def get_f(self):   # f is a function that has an array of sympy variables saved, along with an array of sympy expressions made up of the sympy variables.
                        # feeding in an array of numbers that map one-to-one to sympy variables, f computes the value of each sympy expression saved in the stored array
-                      
+            
+        self.get_rabi_frequencies()   # need to save symbols as global variable first 
+        
         path_ls = "\\Users\\Gregory\\Ca40_multi_photon\\stark_shifts\\"   # path pointing to where higher order stark shift arrays are saved
         path_rf = "\\Users\\Gregory\\Ca40_multi_photon\\rabi_frequencies\\"   # path pointing to higher order rabi frequencies
 
+        # read in rabi frequencies:
+        # fij_k() computes the kth order rabi frequencies between qudit states labelled ij
+        if not self.counter_rot and not self.F_states:
+            self.f03_4 = sp.lambdify(self.symbols,np.load(path_rf + "03_4.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f03_6 = sp.lambdify(self.symbols,np.load(path_rf + "03_6.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f04_6 = sp.lambdify(self.symbols,np.load(path_rf + "04_6.npy", allow_pickle=True).tolist(),modules='numpy')
+        if self.counter_rot and not self.F_states:
+            self.f03_4 = sp.lambdify(self.symbols,np.load(path_rf + "03_4_c.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f03_6 = sp.lambdify(self.symbols,np.load(path_rf + "03_6_c.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f04_6 = sp.lambdify(self.symbols,np.load(path_rf + "04_6_c.npy", allow_pickle=True).tolist(),modules='numpy')
+        if not self.counter_rot and self.F_states:
+            self.f03_4 = sp.lambdify(self.symbols,np.load(path_rf + "03_4_f.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f03_6 = sp.lambdify(self.symbols,np.load(path_rf + "03_6_f.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f04_6 = sp.lambdify(self.symbols,np.load(path_rf + "04_6_f.npy", allow_pickle=True).tolist(),modules='numpy')
+        if self.counter_rot and self.F_states:
+            self.f03_4 = sp.lambdify(self.symbols,np.load(path_rf + "03_4_cf.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f03_6 = sp.lambdify(self.symbols,np.load(path_rf + "03_6_cf.npy", allow_pickle=True).tolist(),modules='numpy')
+            self.f04_6 = sp.lambdify(self.symbols,np.load(path_rf + "04_6_cf.npy", allow_pickle=True).tolist(),modules='numpy')
+            
+        
+        # read in stark shifts
+        # fij() computes the jth order stark shift on the qudit state labelled i
         if not self.carrier:   # when driving +5/2<->+3/2 the resonance makes it so certain terms do not contribute to stark shifts. Don't need to filter these terms out in this case
                      
-            # read in stark shifts
-            # fij() computes the jth order stark shift on the qudit state labelled i
-            if not self.counter:   # not including counter rotating terms
+
+            if not self.counter_rot:   # not including counter rotating terms
                                   # dont wast time reading in long functions youre not going to use
 
                 if self.ls_order >= 2:   # read in second order terms           
@@ -1378,7 +1261,7 @@ class sim:
                                 self.f48 = sp.lambdify(self.symbols,np.load(path_ls + "48.npy", allow_pickle=True).tolist(),modules='numpy')
                                 self.f58 = sp.lambdify(self.symbols,np.load(path_ls + "58.npy", allow_pickle=True).tolist(),modules='numpy')
 
-            if self.counter:   # stark shifts including counter rotating terms up to fourth order
+            if self.counter_rot:   # stark shifts including counter rotating terms up to fourth order
 
                 if self.ls_order >= 2:   # read in second order terms           
                     self.f02 = sp.lambdify(self.symbols,np.load(path_ls + "02_counter.npy", allow_pickle=True).tolist(),modules='numpy')
@@ -1414,7 +1297,7 @@ class sim:
                       
         if self.carrier:   # Now need to filter out terms that drive the resonance, and do not contribute to stark shifts
                 
-            if not self.counter:   # not including counter rotating terms
+            if not self.counter_rot:   # not including counter rotating terms
 
                 if self.ls_order >= 2:   # read in second order terms           
                     self.f02 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "02.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
@@ -1448,7 +1331,7 @@ class sim:
                                 self.f48 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "48.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
                                 self.f58 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "58.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
 
-            if self.counter:   # stark shifts including counter rotating terms up to fourth order
+            if self.counter_rot:   # stark shifts including counter rotating terms up to fourth order
 
                 if self.ls_order >= 2:   # read in second order terms           
                     self.f02 = sp.lambdify(self.symbols, np.array([expr for expr in np.load(path_ls + "02_counter.npy", allow_pickle=True) if not (expr.has(ω0 - ωr) or expr.has(ωr - ω0))], dtype=object).tolist(),modules='numpy')
@@ -1485,11 +1368,23 @@ class sim:
         return               
                       
                       
-                      
-                      
-                      
-                      
-                      
-                      
-                      
-    
+    def spot_check(self, ind):
+        plt.figure()
+        plt.scatter(self.w_bank[ind]/(2*np.pi*1e6), self.y_bank[ind])
+        plt.plot(self.res_fits[ind][0]/(2*np.pi*1e6), self.res_fits[ind][1])
+        plt.axvline(self.w_num_bank[ind]/(2*np.pi*1e6))
+        plt.show()
+
+        plt.figure()
+        plt.scatter(self.t_bank[ind]*1e6, self.p52_bank[ind])
+        plt.scatter(self.t_bank[ind]*1e6, self.p32_bank[ind])
+        plt.scatter(self.t_bank[ind]*1e6, self.p12_bank[ind])
+        plt.scatter(self.t_bank[ind]*1e6, self.m12_bank[ind])
+        plt.scatter(self.t_bank[ind]*1e6, self.m32_bank[ind])
+        plt.scatter(self.t_bank[ind]*1e6, self.m52_bank[ind])
+        
+        plt.plot(self.flop_fits[ind][0]*1e6, self.flop_fits[ind][1], color = 'black')
+        plt.axvline(self.Ω4_num_bank[ind]*1e6, color = 'black')
+        plt.show()
+
+        return
