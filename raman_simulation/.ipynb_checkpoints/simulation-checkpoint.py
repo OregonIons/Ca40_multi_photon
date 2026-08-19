@@ -862,10 +862,29 @@ class sim:
             env[m2] = (self.t/self.t)[m2]
             env[m3] = (np.sin(w*(self.t -  t2)*(1 + ϵ))[m3])**self.PS_power
             
+        # sin^2 pulse parameters
+        if self.PS_power == 2:
+            t2 = tpi*(f-1)   # ramp on / off time
+            t02 = (tpi - t2)*(1 + ϵ)    # DC pulse on time
+            w = np.pi/(2*t2)   # frequency of sin^2 corresponding to ramp pulse time
+            self.t = np.linspace(1e-20,(2*t2 + t02) , 1000)   # total time to simulate
+
+            env = np.zeros((len(self.t)))   # intensity enveleope function
+            
+            # three different regions of the pulse: ramp on, DC, ramp off
+            m1 = (self.t > 0 & (self.t < t2))   # indices of t corresponding to ramp on time
+            m2 = ((self.t > t2) & (self.t < (t02 + t2)))   # indices of t corresponding to DC pulse time
+            m3 = ((self.t > (t02 + t2)) & (self.t <= (t02 + 2*t2)))   # indices of time corresponding to ramp off time
+
+            # draw the pulse envelope
+            env[m1] = np.sin(w*(self.t)[m1] )**self.PS_power   
+            env[m2] = (self.t/self.t)[m2]
+            env[m3] = (np.sin(w*(self.t - t02 - 2*t2))[m3])**self.PS_power
+            
         # sin^4 pulse parameter
         if self.PS_power == 4:
             t4 = 4*(f - 1)*tpi/5   # ramp on / off time
-            t04 = tpi - 3*t4/4   # DC pulse on time
+            t04 = (tpi - 3*t4/4)   # DC pulse on time
             w = np.pi/(2*t4)   # frequency of sin^4 corresponding to ramp pulse time
             self.t = np.linspace(1e-20,(2*t4 + t04)*(1 + ϵ) , 1000)   # total time to simulate
             
@@ -880,6 +899,25 @@ class sim:
             env[m1] = np.sin(w*(self.t)[m1] )**self.PS_power
             env[m2] = (self.t/self.t)[m2]
             env[m3] = (np.sin(w*(self.t - t04 - 2*t4)*(1 + ϵ))[m3])**self.PS_power  
+            
+        # sin^4 pulse parameter
+        if self.PS_power == 4:
+            t4 = 4*(f - 1)*tpi/5   # ramp on / off time
+            t04 = (tpi - 3*t4/4)*(1 + ϵ)   # DC pulse on time
+            w = np.pi/(2*t4)   # frequency of sin^4 corresponding to ramp pulse time
+            self.t = np.linspace(1e-20, 2*t4 + t04, 1000)   # total time to simulate
+            
+            env = np.zeros((len(self.t)))   # intensity pulse envelope function
+            
+            # three different regions of the pulse: ramp on, DC, ramp off
+            m1 = (self.t > 0 & (self.t < t4))
+            m2 = ((self.t > t4) & (self.t < (t04 + t4)))
+            m3 = ((self.t > (t04 + t4)) & (self.t <= (t04 + 2*t4)))
+            
+            # draw the pulse envelope
+            env[m1] = np.sin(w*(self.t)[m1] )**self.PS_power
+            env[m2] = (self.t/self.t)[m2]
+            env[m3] = (np.sin(w*(self.t - t04 - 2*t4))[m3])**self.PS_power  
             
         self.env = env
         
@@ -1447,6 +1485,12 @@ class sim:
         self.res_fits = []
         self.flop_fits = []
         
+        # record the maximum population in intermediate states during resonant transitions
+        self.p32_max = np.array(())
+        self.p12_max = np.array(())
+        self.m32_max = np.array(())
+        self.m52_max = np.array(())
+        
         self.nres = 40   # number of scan points in spectroscopy scan
         
         with tqdm(total= len(Pb_bank), desc="power scan progress") as pbar_pwr:
@@ -1492,6 +1536,11 @@ class sim:
                 self.flop_fits.append(fit)
                 self.Ω_num_bank = np.append(self.Ω_num_bank, np.pi/p[0])   # fit Ω converted from fit pi time
                 self.δΩ_num_bank = np.append(self.δΩ_num_bank, np.pi*error[0]/(p[0]**2))
+                self.p32_max = np.append(self.p32_max, max(self.p32))
+                self.p12_max = np.append(self.p12_max, max(self.p12))
+                self.m32_max = np.append(self.m32_max, max(self.m32))
+                self.m52_max = np.append(self.m52_max, max(self.m52))
+                
                 pbar_pwr.update(1)
             
         return                      
@@ -1511,8 +1560,8 @@ class sim:
         self.w_bank = []
         self.y_bank = []
         self.res_fits = []
-        
-        print('0')
+        self.fid_bank = []
+        self.t_final_bank = []
         
         self.nres = 40   # number of scan points in spectroscopy scan
     
@@ -1529,9 +1578,7 @@ class sim:
                 
                 ϵ = self.ϵ
                 
-                print('1')
                 self.simulate_PS(tpi, f_ps_bank[i], ϵ)
-                print('2')
                 self.get_populations()
                    
                 self.p52_bank.append(self.p52)
@@ -1547,10 +1594,7 @@ class sim:
                 self.res_fits.append(self.fit_res)
                 
                 if scan == True:
-                    print('3')
-                    self.ϵ_bank = np.linspace(-.05, .05, 2)
-                    if self.PS_power == 4:
-                        self.ϵ_bank = np.linspace(0.03, .07, 2)
+                    self.ϵ_bank = np.linspace(-.02, .01, 41)
 
                     fid_bank = np.array(())
                     t_final_bank = np.array(())
@@ -1604,12 +1648,22 @@ class sim:
         self.δ56_bank = np.array(())
         self.δ58_bank = np.array(())
         
+        self.ω01_bank = np.array(())
+        self.ω12_bank = np.array(())
+        self.ω23_bank = np.array(())
+        self.ω34_bank = np.array(())
+        self.ω45_bank = np.array(())
+        
         # arrays of higher order rabi frequencies at each value of Pb_bank
         # Ωij_k is the k'th order rabi frequency between qudit states i and j
         self.Ω01_2 = np.array(())
         self.Ω03_4 = np.array(())
         self.Ω03_6 = np.array(())
         self.Ω04_6 = np.array(())
+        
+        # analytic bounds on population in intermediate states for four-photon transition
+        self.p32_bound = np.array(())
+        self.p12_bound = np.array(())
         
         self.Ω_pred = np.array(())
         self.ω_pred = np.array(())
@@ -1793,6 +1847,21 @@ class sim:
         
             # calculate predicted resonance to guide simulation
             self.ω_pred = np.append(self.ω_pred, wr)
+            
+            self.ω01_bank = np.append(self.ω01_bank, self.ω01)
+            self.ω12_bank = np.append(self.ω12_bank, self.ω12)
+            self.ω23_bank = np.append(self.ω23_bank, self.ω23)
+            self.ω34_bank = np.append(self.ω34_bank, self.ω34)
+            self.ω45_bank = np.append(self.ω45_bank, self.ω45)
+            
+            # calculate bounds on maximum population in intermediate states (only works for four-photon transition)
+            p32_bound = ((self.Ω06r*self.Ω16b/(2*self.Δ))**2)/(((self.Ω06r*self.Ω16b/(2*self.Δ))**2) + ((self.Ω17r*self.Ω37b/(2*self.Δ))**2) + (wr - w01)**2)
+            p12_bound = ((self.Ω06r*self.Ω26b/(2*self.Δ))**2)/(((self.Ω06r*self.Ω26b/(2*self.Δ))**2) + ((self.Ω28r*self.Ω38b/(2*self.Δ))**2) + (w01 + w01 - wr)**2)
+            
+            self.p32_bound = np.append(self.p32_bound, p32_bound)
+            self.p12_bound = np.append(self.p12_bound, p12_bound)
+    
+    
     
         return
 

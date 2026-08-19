@@ -76,3 +76,26 @@ def fitQuad(x_data, y_data, p0_guess):
     y_fit = quad(x_fit, *popt)
     error = np.sqrt(np.diag(pcov))
     return popt, [x_fit,y_fit], error
+
+def Sin(x,A,phi,y0):
+    return A*np.sin(2*np.pi*x + phi) + y0
+
+def fitSin(x_data, y_data, p0_guess):
+    popt, pcov = curve_fit(Sin, x_data, y_data, p0 = p0_guess)
+    x_fit = np.linspace(min(x_data), max(x_data),600)
+    y_fit = Sin(x_fit, *popt)
+    error = np.sqrt(np.diag(pcov))
+    return popt, [x_fit,y_fit], error
+
+    return A*np.sin(w*x + phi) + y0
+
+def Gaus(x,σ):
+    return np.exp(-((x)**2)/(2*(σ**2)))
+
+def fitGaus(x_data, y_data, p0_guess):
+    bounds = ((-np.inf, 0))
+    popt, pcov = curve_fit(Gaus, x_data, y_data, p0 = p0_guess)
+    x_fit = np.linspace(min(x_data), max(x_data),600)
+    y_fit = Gaus(x_fit, *popt)
+    error = np.sqrt(np.diag(pcov))
+    return popt, [x_fit,y_fit], error
